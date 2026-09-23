@@ -1,0 +1,94 @@
+# Parts List
+
+## Pico W — 5.8GHz patch antenna
+
+**Taoglas DCP.5900.12.4.A.02** — RHCP, 12×12×4mm pin-fed ceramic chip patch
+(solders to PCB, no connector), 5.1-5.89dBi. Price not yet confirmed —
+[DigiKey](https://www.digikey.com/product-detail/en/taoglas-limited/DCP.5900.12.4.A.02/931-1443-ND/5962689) · [Mouser](https://www.mouser.com/ProductDetail/Taoglas/DCP.5900.12.4.A.02)
+
+- Nominal band "5850-5925MHz DSRC" undersells it: measured return loss is
+  <-10dB from ~5680MHz to beyond 6000MHz — covers DJI O3/O4 and upper
+  raceband well.
+- Needs a 70×70mm centered ground plane for rated performance — real PCB
+  layout constraint, not just a keepout ring.
+- RHCP checked against an LHCP drone risk: fine, since RHCP is the FPV
+  community default (~90% of CP gear) and beats a linear antenna's
+  angle-dependent fading against a maneuvering linear-TX drone.
+- Rejected: WLP.4958.12.4.A.02 (linear pol, same size/price) — looked good
+  on nominal band alone, but its real S11 is tuned to 5.4-5.5GHz with poor
+  match at 5.8GHz. Kept as fallback if RHCP polarization mismatch bites in
+  testing.
+
+Need 2x (one per sector).
+
+## 5.8GHz LNA (both devices, one per sector)
+
+**Qorvo QPL9503 (order QPL9503TR7)** — $5.52, 21.6dB gain typ @5.5GHz
+(18.5-22.5dB), 0.9dB NF, 56mA typ @3.3-5V, 2×2mm DFN, built-in shutdown pin.
+[DigiKey](https://www.digikey.com) · Mouser · LCSC
+
+- Input P1dB ≈ -2.6dBm (output P1dB +19dBm minus gain) — compresses on
+  strong/near signals sooner than the rejected alternative below.
+- Return loss 10dB/9dB @5.5GHz (looser than the alternative's 13dB/13dB
+  full-band guarantee).
+- Leadless package — reflow/assembly-house placement, not hand-solderable.
+- Rejected: HMC717ALP3E ($15.44, 16.5dB gain guaranteed full-band 4.8-6.0GHz,
+  1.1dB NF, +2.0dBm input P1dB, 73mA). Better-documented and more
+  compression-tolerant — flagged upgrade path if QPL9503 saturates on
+  ambient Wi-Fi or close-range targets in testing.
+
+Need 4x total (2 sectors × 2 devices), 2x if prototyping one device first.
+
+## 5.8GHz broadband RF detector IC (both devices, one per sector)
+
+**Analog Devices LTC5582 (order LTC5582IDD#PBF)** — $16.35, true-RMS, 3×3mm
+DFN. [DigiKey](https://www.digikey.com/en/products/detail/analog-devices-inc/LTC5582IDD-PBF/2333106) · Mouser · Arrow
+
+At 5800MHz specifically (verified against the primary datasheet's 5800MHz
+table row, not headline "40MHz-10GHz" claims):
+- ±1dB dynamic range 49dB, input range -46 to +3dBm, slope 30.9mV/dB,
+  intercept -74.7dBm, temp variation ±1dB.
+- **Deviation from CW on a 12dB-PAR WiMAX OFDM signal: 0.2dB** — the only
+  one of four candidates with real measured OFDM accuracy *at 5.8GHz*
+  rather than extrapolated from lower-band data.
+- 41.6mA typ — lowest current of all four candidates.
+- Max RF input +18dBm (lower ceiling than the ADL parts' +21dBm).
+
+Rejected alternatives (all checked at their real 5800MHz datasheet row):
+- **AD8318** ($11-17): best temp stability (±0.5dB) and 57dB dynamic range,
+  but no OFDM validation and worst input headroom (+12dBm). Fallback if
+  LTC5582's 49dB range or 18dBm ceiling is a problem.
+- **ADL5902** ($17.33): best dynamic range (61dB), but no 5.8GHz OFDM data,
+  73mA, ±1.6dB temp drift.
+- **ADL5906** ($15.48) — eliminated: marketed as ADL5902's higher-range
+  upgrade, but real 5.8GHz temp drift is -2.4 to -3.6dB, worst of all four.
+
+Need 4x total (2 sectors × 2 devices), 2x if prototyping one device first.
+
+## Pico W — battery + charger (pocket carry)
+
+**Battery: Adafruit 3.7V 1200mAh LiPo (#258)** — $9.95, 34×62×5mm, 23g,
+JST-PH, built-in protection. [Product page](https://www.adafruit.com/product/258)
+- Charge at ≤500mA (1/2C) CV/CC only — no thermistor onboard.
+- Rejected: 2000mAh (#2011, $12.50, 60×36×7mm) — smaller footprint won out
+  over runtime. 18650 cells rejected as too bulky for a pocket enclosure.
+
+**Charger: Adafruit Micro-Lipo v2, USB-C (#4410)** — $5.95, MCP73831-based,
+JST-PH output. [Product page](https://www.adafruit.com/product/4410)
+- Default 100mA charge current; the jumper-selectable 500mA option is right
+  at this battery's max charge rate, so leave it at default.
+- Wire the Pico's VSYS/GND to the same JST-PH node the charger uses — runs
+  fine while charging.
+
+**Design note:** the RF chain (2× LNA + 2× detector + 915MHz module) can't
+run off the Pico's `3V3(OUT)` pin (300mA cap, shared with the RP2040) — full
+RF load is ~282mA (2×56mA LNA + 2×41.6mA detector + ~17mA 915MHz RX +
+~70mA Pico core). It needs its own regulation tapped off VSYS/battery. The
+Pico itself is simpler: its onboard RT6150B buck-boost accepts the raw LiPo
+(1.8-5.5V) directly on VSYS, and the board's VBUS/VSYS isolation diode
+makes it safe to run while charging.
+
+**Runtime at ~282mA: ~4.3h** on the 1200mAh cell (excludes intermittent
+alert current).
+
+Need 1x per Pico W device (Pi 4's battery/power bank not yet sized).

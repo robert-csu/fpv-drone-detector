@@ -61,17 +61,31 @@ confidence-scored alert instead of treating them as two independent alarms.
 - Each antenna has its **own parallel RX chain** (LNA + broadband RF
   log-power detector), not a single switched chain — avoids switch insertion
   loss and blind spots from switching. Roughly $10-25/sector in parts.
-- Detector choice: a **broadband RF power/log-detector IC** (e.g.
-  AD8318-class) rather than a channelized analog-video receiver (e.g.
-  RX5808). RX5808-style receivers only reliably demodulate old analog FM FPV
-  video; modern combat drones increasingly use digital/OFDM video links
-  (DJI O3, Walksnail-class) that a channel-locked analog receiver may not
-  detect. A broadband energy detector is modulation-agnostic and covers both.
+- Detector choice: a **broadband RF power/log-detector IC** rather than a
+  channelized analog-video receiver (e.g. RX5808). RX5808-style receivers
+  only reliably demodulate old analog FM FPV video; modern combat drones
+  increasingly use digital/OFDM video links (DJI O3, Walksnail-class) that
+  a channel-locked analog receiver may not detect. A broadband energy
+  detector is modulation-agnostic and covers both. Sourced: Analog Devices
+  LTC5582 (order as LTC5582IDD#PBF), true-RMS responding, 49dB dynamic
+  range and 0.2dB measured accuracy on 12dB-PAR OFDM at 5.8GHz specifically,
+  41.6mA typ (lowest of four candidates evaluated), $16.35/unit — picked
+  over AD8318 (better temp stability/dynamic range but no OFDM validation
+  and highest current), ADL5902 (best dynamic range but no 5.8GHz OFDM
+  data), and ADL5906 (eliminated — real datasheet showed −2.4 to −3.6dB
+  temp drift at 5.8GHz despite its "higher dynamic range" marketing). See
+  PARTS.md for the full comparison.
 - LNA ahead of each detector adds ~15-20dB of link-budget margin — the
   single highest-value addition for reaching the 800m target with realistic
   obstruction/foliage losses factored in (idealized free-space math alone
   puts 800-900m within reach only at combat-typical boosted TX power
-  (~500mW) with zero margin).
+  (~500mW) with zero margin). Sourced for the prototype: Qorvo QPL9503
+  (order as QPL9503TR7), 21.6dB gain typ. at 5.5GHz, 0.9dB NF, 56mA typ,
+  2x2mm DFN, $5.52/unit — picked over the pricier/better-documented
+  HMC717ALP3E alternative (guaranteed full-band spec, more compression
+  headroom) since a prototype doesn't need the more conservative part; see
+  PARTS.md for the full trade-off and the flagged upgrade path if bench
+  testing shows QPL9503 saturating on ambient Wi-Fi or close-range targets.
 - Per-antenna signal strength also gives **coarse bearing to the threat**
   (front vs. back), not just presence. This bearing data is not currently
   used for directional alerting (see Alerting below) — alerts are a single
@@ -92,7 +106,16 @@ confidence-scored alert instead of treating them as two independent alarms.
   and flex FPC antennas are typically quasi-omnidirectional rather than
   having a defined beamwidth, which would also break the front/back bearing
   feature. Patches can be small enough (~15-25mm square) to still fit the
-  pocket enclosure — exact part not yet sourced.
+  pocket enclosure — sourced: Taoglas DCP.5900.12.4.A.02, RHCP, 12x12x4mm
+  pin-fed ceramic chip patch, measured return loss well-matched ~5.68-6.0GHz+
+  (see PARTS.md — its "DSRC 5850-5925MHz" product name undersells its actual
+  measured bandwidth). Needs a 70x70mm centered ground plane for rated
+  performance and a defined keepout, both real PCB layout constraints, not
+  just a drop-in mechanical part. RHCP polarization was checked against FPV
+  community convention (RHCP is standard for ~90% of circularly-polarized
+  FPV gear; LHCP is a niche choice) and found to be the better bet across
+  the realistic threat population, not just an accepted risk — see PARTS.md
+  for the full analysis and the linear-polarized fallback candidate.
 
 ### 915MHz control uplink (second sensor — cooperates with 5.8GHz, see fusion rule below)
 
@@ -131,6 +154,44 @@ alone. Fusion rule:
 3 native ADC-capable pins (GPIO26-28) are enough for 2 sectors — no external
 ADC needed (this was a blocker at 4 sectors, not at 2).
 
+### Pico W power
+
+Sourced: Adafruit 3.7V 1200mAh LiPo battery (JST-PH, built-in protection)
++ Adafruit Micro-Lipo v2 USB-C charger (MCP73831-based) — see PARTS.md for
+full specs/prices. The Pico's onboard RT6150B buck-boost regulator accepts
+1.8-5.5V on VSYS directly from the raw battery, no separate boost converter
+needed, and the official board's VBUS/VSYS isolation diode makes it safe to
+run off the battery while also charging via USB-C.
+
+**Real constraint found while sizing this: the RF chain (2x LNA + 2x
+detector + 915MHz module) cannot be powered from the Pico's `3V3(OUT)` pin**
+— that pin is capped at 300mA shared with the RP2040's own draw, and the RF
+chain draws ~212mA (2x QPL9503 LNA at 56mA + 2x LTC5582 detector at 41.6mA
++ ~17mA 915MHz RX), plus ~70mA for the Pico core itself, for ~282mA total.
+The RF chain needs its own regulation tapped directly off VSYS/the battery
+rail, not the Pico's 3.3V output. Estimated runtime on the 1200mAh cell:
+~4.3h.
+
+### Pico W PCB assembly plan
+
+The 5.8GHz LNA (QPL9503) and detector (LTC5582) are both leadless
+(DFN) packages — not hand-solderable, so the per-sector RX board goes
+through a PCBA (fab + assembly) service like JLCPCB or PCBWay rather than
+being hand-built.
+
+- Deliverables to the fab house: Gerbers, BOM, and a pick-and-place file
+  from the PCB CAD tool (KiCad).
+- **Expect the QPL9503 and LTC5582 to need consigned sourcing** — niche RF
+  parts like these are unlikely to be in JLCPCB/PCBWay's stocked parts
+  library, unlike common passives/ICs. Plan to order them directly from
+  DigiKey/Mouser and ship them to the fab house ahead of the PCBA order,
+  rather than assuming the service can source them itself.
+- Timeline: the advertised "24-48hr assembly + 2-7 day shipping" (~7-10
+  business days total) only applies to boards built entirely from a fab
+  house's in-stock library. With consigned RF parts, budget **2-3 weeks**
+  end-to-end (ordering parts → shipping them to the fab house → assembly →
+  shipping the finished board back), not the optimistic case.
+
 ## Alerting
 
 - Audible beep (piezo buzzer, PWM-driven).
@@ -156,5 +217,10 @@ ADC needed (this was a blocker at 4 sectors, not at 2).
   and thresholds aren't tuned yet, so the range estimates above aren't
   trustworthy in real environments until that's validated, not just
   free-space math.
-- Exact LNA/detector part numbers, and the Pico's replacement 5.8GHz patch —
-  architecture is set, Pi 4 antennas are sourced, these are not yet.
+- The Pico W's 5.8GHz RX chain (patch antenna, LNA, detector IC) is now
+  fully sourced (see PARTS.md) — remaining hardware gaps are the Pi 4's
+  antennas/battery (specs assumed but not sourced to real part numbers),
+  the 915MHz transceiver module (CC1101 vs. RFM69HCW undecided), the
+  piezo buzzer and haptic motor, enclosures for both devices, and an
+  external ADC for the Pi 4 (which, unlike the Pico W, has no native
+  analog input pins to read the detector ICs' output).
