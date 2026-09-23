@@ -20,7 +20,15 @@ validation once hardware is in hand.
   it.
 
 Both devices share the same sensing architecture and, as much as possible,
-the same detection logic — they differ mainly in compute budget.
+the same detection logic, but they are **not** expected to hit the same
+detection range. The Pi 4 should outperform the Pico W: it has a larger
+power budget (bigger battery, headroom for stronger LNAs) and is carried
+external to the body (backpack/purse, not a pocket), leaving room for a
+larger-aperture antenna and avoiding body-worn RF attenuation. The Pico W's
+pocket carry means a smaller antenna, tighter power budget, and body
+attenuation on top of its lighter compute — so it should be treated as the
+harder case for hitting the 800m/20s target, not an equal-performance
+sibling of the Pi 4.
 
 ## Design target: 20 seconds minimum warning
 
@@ -31,6 +39,12 @@ lower-power/shorter-range build would need to be re-derived from this same
 math if the threat model changes.
 
 ## Detection architecture
+
+Two physically distinct sensor types are used, and they are required to
+genuinely cooperate rather than just sit side by side: the 5.8GHz array
+senses the drone's own video downlink, the 915MHz module senses the pilot's
+control uplink, and a fusion rule (below) combines their outputs into one
+confidence-scored alert instead of treating them as two independent alarms.
 
 ### 5.8GHz video downlink (primary proximity signal — emitted by the drone itself)
 
@@ -59,10 +73,10 @@ math if the threat model changes.
   puts 800-900m within reach only at combat-typical boosted TX power
   (~500mW) with zero margin).
 - Per-antenna signal strength also gives **coarse bearing to the threat**
-  (front vs. back), not just presence — this should drive directional
-  alerting (see below), since knowing which way to move matters for "find
-  shelter." With only 2 antennas this is front/back resolution only, not
-  quadrant-level.
+  (front vs. back), not just presence. This bearing data is not currently
+  used for directional alerting (see Alerting below) — alerts are a single
+  non-directional beep/haptic regardless of which antenna triggered — but
+  the 2-antenna array still buys front/back coverage either way.
 
 ### Antenna selections
 
@@ -80,7 +94,7 @@ math if the threat model changes.
   feature. Patches can be small enough (~15-25mm square) to still fit the
   pocket enclosure — exact part not yet sourced.
 
-### 915MHz control uplink (secondary/corroborating signal)
+### 915MHz control uplink (second sensor — cooperates with 5.8GHz, see fusion rule below)
 
 - Single omnidirectional antenna (CC1101 or RFM69HCW module, RSSI-based).
 - Indicates proximity to the **pilot's controller**, not the drone directly
@@ -91,6 +105,27 @@ math if the threat model changes.
   5.8GHz), so this stays a single omni antenna at shorter effective range
   (~100-200m class, not the 800m target).
 
+### Two-sensor fusion (cooperation, not just redundancy)
+
+The 5.8GHz and 915MHz sensors are physically distinct (different frequency,
+antennas, and RX chains) and sense different emitters (drone vs. pilot
+controller), so agreement between them is much stronger evidence than either
+alone. Fusion rule:
+
+- **5.8GHz alone crosses threshold** → baseline-severity alert. This is the
+  primary trigger and must work standalone, since the drone can be in range
+  while the pilot (and their controller) is much farther away.
+- **5.8GHz and 915MHz both cross threshold within a shared time window** →
+  escalate confidence/severity (louder beep, stronger haptic). Two
+  independent RF emissions agreeing is the mitigation for the open item
+  below on rejecting ambient 5.8GHz noise (e.g. Wi-Fi) at long range, where
+  5.8GHz SNR alone is too low to trust — exact time-window and threshold
+  values are not yet tuned.
+- **915MHz alone crosses threshold, 5.8GHz does not** → low-confidence
+  advisory only (pilot/controller nearby, drone itself not yet in 5.8GHz
+  range or outside line-of-sight). Never suppresses a 5.8GHz-only alert, and
+  is never treated as equivalent to a direct drone detection.
+
 ### Pico W hardware note
 
 3 native ADC-capable pins (GPIO26-28) are enough for 2 sectors — no external
@@ -100,13 +135,12 @@ ADC needed (this was a blocker at 4 sectors, not at 2).
 
 - Audible beep (piezo buzzer, PWM-driven).
 - Haptic buzz (ERM/LRA vibration motor, PWM via transistor), intensity/
-  frequency increasing as detected signal strength increases (proximity
-  proxy).
-- Directional alerting (e.g. per-antenna haptic motors or LEDs) is enabled by
-  the 2-antenna array and should be treated as a real feature, not a stretch
-  goal, since it's the difference between "a drone is near" and "run that
-  way" — the latter is what the 20s target is actually for. Resolution is
-  front/back only with 2 antennas.
+  frequency increasing with the fused confidence/severity from the
+  two-sensor fusion rule above (proximity proxy), not raw 5.8GHz strength
+  alone.
+- Alerts are non-directional (single beep/haptic, not per-antenna). Directional
+  alerting was considered — the per-antenna bearing data would support it —
+  but is not currently being implemented.
 
 ## Open items / not yet decided
 
@@ -117,8 +151,10 @@ ADC needed (this was a blocker at 4 sectors, not at 2).
   has more room/power than the Pico W (current plan: keep both devices on
   the same 2-antenna design so detection logic stays portable).
 - Detailed detection logic beyond raw threshold (e.g. rejecting ambient
-  Wi-Fi noise in the 5.8GHz band at long range, where SNR is low) — needed
-  before the range estimates above are trustworthy in real environments,
-  not just free-space math.
+  Wi-Fi noise in the 5.8GHz band at long range, where SNR is low) — the
+  two-sensor fusion rule is the intended mitigation, but its time window
+  and thresholds aren't tuned yet, so the range estimates above aren't
+  trustworthy in real environments until that's validated, not just
+  free-space math.
 - Exact LNA/detector part numbers, and the Pico's replacement 5.8GHz patch —
   architecture is set, Pi 4 antennas are sourced, these are not yet.
