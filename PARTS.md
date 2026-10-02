@@ -80,15 +80,16 @@ JST-PH output. [Product page](https://www.adafruit.com/product/4410)
 - Wire the Pico's VSYS/GND to the same JST-PH node the charger uses — runs
   fine while charging.
 
-**Design note:** the RF chain (2× LNA + 2× detector + 915MHz module) can't
-run off the Pico's `3V3(OUT)` pin (300mA cap, shared with the RP2040) — full
-RF load is ~282mA (2×56mA LNA + 2×41.6mA detector + ~17mA 915MHz RX +
-~70mA Pico core). It needs its own regulation tapped off VSYS/battery. The
+**Design note:** the RF chain (2× LNA + 2× detector) shouldn't run off the
+Pico's `3V3(OUT)` pin (300mA cap, shared with the RP2040) — full load is
+~265mA (2×56mA LNA + 2×41.6mA detector + ~70mA Pico core), leaving almost
+no margin. It needs its own regulator on the custom RF PCB, tapped off
+VSYS/battery. The
 Pico itself is simpler: its onboard RT6150B buck-boost accepts the raw LiPo
 (1.8-5.5V) directly on VSYS, and the board's VBUS/VSYS isolation diode
 makes it safe to run while charging.
 
-**Runtime at ~282mA: ~4.3h** on the 1200mAh cell (excludes intermittent
+**Runtime at ~265mA: ~4.5h** on the 1200mAh cell (excludes intermittent
 alert current).
 
 Need 1x per Pico W device (Pi 4's battery/power bank not yet sized).
