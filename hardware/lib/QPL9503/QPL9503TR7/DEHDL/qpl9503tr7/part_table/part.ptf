@@ -1,0 +1,11 @@
+FILE_TYPE = MULTI_PHYS_TABLE;
+
+PART 'QPL9503TR7'
+CLASS = IC
+{========================================================================================}
+:"MANUFACTURER_NAME", "MANUFACTURER_PART_NUMBER"= "PART_NUMBER", "JEDEC_TYPE", "PACK_TYPE", "MOUSER_PART_NUMBER", "MOUSER_PRICE/STOCK", "DESCRIPTION", "DATASHEET", "HEIGHT";
+{========================================================================================}
+ "Qorvo", "QPL9503TR7" (!) = "", "SON52P200X200X95-9N", "Small Outline No-lead", "772-QPL9503T", "https://www.mouser.co.uk/ProductDetail/Qorvo/QPL9503TR7?qs=AQlKX63v8RtPsLEEwZb7pw%3D%3D", "Ultra Low-Noise Flat-Gain LNA", "https://www.qorvo.com/products/d/da006028", "0.95 mm"
+END_PART
+
+END.

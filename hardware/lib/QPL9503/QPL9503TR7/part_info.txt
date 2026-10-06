@@ -1,0 +1,9 @@
+Manufacturer=Qorvo
+PartNumber=QPL9503TR7
+PartCategory=Integrated Circuit
+PackageCategory=Small Outline No-lead
+PinCount=9
+Version=4.1
+Released=2018-07-30 14:35:59
+Downloaded=2026-10-02 05:02:21
+3D=Y

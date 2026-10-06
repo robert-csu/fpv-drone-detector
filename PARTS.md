@@ -93,3 +93,24 @@ makes it safe to run while charging.
 alert current).
 
 Need 1x per Pico W device (Pi 4's battery/power bank not yet sized).
+
+## RF board 3.3V regulator (one per sector board)
+
+**TI TPS7A2033PDBVR** — fixed 3.3V, 300mA LDO, SOT-23-5, ~6.7µVrms noise,
+~100mV dropout at our ~100mA/board load. 1µF in/out, EN tied to IN.
+Required: the LTC5582's 3.8V absolute max rules out running it off the raw
+LiPo (4.2V full). See RF_BOARD.md.
+
+Need 1x per sector board (2 per device + spare board).
+
+## 5.8GHz bandpass filter (one per sector board)
+
+**Mini-Circuits BFCN-5750+** — LTCC, 1206 (FV1206-4), 1.85dB typ insertion
+loss, ~2dB from 5550-5950MHz (covers FPV bands A/B/E/F/R), ~43dB rejection
+at 2.4GHz. Sits between LNA and detector. Land pattern PL-305.
+
+- Rejected: Johanson 5515BP15C725 (0805, 5150-5875MHz). Cuts off the upper
+  FPV channels above 5875MHz, passes the 5150-5650MHz Wi-Fi band the drone
+  doesn't use, 9.5dB min return loss vs ~19dB, and only a 2003 2-page spec.
+
+Need 1x per sector board.

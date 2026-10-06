@@ -1,0 +1,10 @@
+(unit MM)
+
+(package "SON52P200X200X95-9N"
+    (type UNDEF)
+    (uver 2)
+    (mountForm default
+        (footprintRef "SON52P200X200X95-9N")
+        (spec "default")
+    )
+)

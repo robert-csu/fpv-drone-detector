@@ -76,11 +76,15 @@ direct drone detection. The downlink is the signal that matters.
   data), and ADL5906 (eliminated — real datasheet showed −2.4 to −3.6dB
   temp drift at 5.8GHz despite its "higher dynamic range" marketing). See
   PARTS.md for the full comparison.
-- LNA ahead of each detector adds ~15-20dB of link-budget margin — the
-  single highest-value addition for reaching the 800m target with realistic
-  obstruction/foliage losses factored in (idealized free-space math alone
-  puts 800-900m within reach only at combat-typical boosted TX power
-  (~500mW) with zero margin). Sourced for the prototype: Qorvo QPL9503
+- LNA ahead of each detector, followed by a 5.8GHz bandpass filter
+  (Mini-Circuits BFCN-5750+). **Correction from the datasheet-level link
+  budget (RF_BOARD.md "Range reality check"):** the LNA does *not* add
+  15-20dB of margin as previously assumed. A 500mW drone at 800m in free
+  space arrives at the detector at ≈ −52dBm, right on the LTC5582's
+  effective floor (0dB margin). The limit is detector sensitivity, not LNA
+  noise. Decision: build v1 with a single LNA, measure real range, and add
+  a second LNA stage (or a balun input) in v2 only if testing confirms the
+  shortfall. Sourced for the prototype: Qorvo QPL9503
   (order as QPL9503TR7), 21.6dB gain typ. at 5.5GHz, 0.9dB NF, 56mA typ,
   2x2mm DFN, $5.52/unit — picked over the pricier/better-documented
   HMC717ALP3E alternative (guaranteed full-band spec, more compression

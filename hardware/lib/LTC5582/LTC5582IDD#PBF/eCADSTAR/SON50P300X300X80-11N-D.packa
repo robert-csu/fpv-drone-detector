@@ -1,0 +1,13 @@
+(unit MM)
+
+(package "LTC5582IDD_PBF"
+    (type UNDEF)
+    (uver 2)
+    (cuser "SamacSys")
+    (uuser "SamacSys")
+    (utime 2023-02-18-03:57:08)
+    (mountForm default
+        (footprintRef "SON50P300X300X80-11N-D")
+        (spec "System")
+    )
+)

@@ -1,0 +1,9 @@
+EESchema-DOCLIB  Version 2.0
+#
+$CMP LTC5582IDD#PBF
+D RF Detector 40MHz to 10GHz RMS Pwr Detector w/ 57dB
+K
+F https://ms.componentsearchengine.com/Datasheets/2/LTC5582IDD#PBF.pdf
+$ENDCMP
+#
+#End Doc Library

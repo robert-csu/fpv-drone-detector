@@ -1,0 +1,9 @@
+Manufacturer=Analog Devices
+PartNumber=LTC5582IDD#PBF
+PartCategory=Integrated Circuit
+PackageCategory=Small Outline No-lead
+PinCount=11
+Version=4.1
+Released=2023-01-21 02:26:46
+Downloaded=2026-10-06 03:43:56
+3D=Y

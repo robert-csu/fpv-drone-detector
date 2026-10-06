@@ -1,0 +1,4 @@
+(fp_lib_table
+	(version 7)
+	(lib (name "rf-sector") (type "KiCad") (uri "//wsl.localhost/Ubuntu-24.04/home/rwone/cs370/fpv-drone-detector/hardware/lib/rf-sector.pretty") (options "") (descr ""))
+)

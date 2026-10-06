@@ -1,0 +1,16 @@
+.QPL9503TR7 :1 ;Ultra Low-Noise Flat-Gain LNA
+SON52P200X200X95-9N
+*STM IC
+*NGS
+*PLB 1="VBIAS" 2="RF IN" 3="NC_1" 4="GND_1" 5="SHUT DOWN" 6="GND_2" 7="RF OUT" 8="NC_2" 9="RF/DC GND"
+*MXP 9
+*DFN QPL9503TR7
+~!Mouser Part Number (772-QPL9503T)
+~!Link Mouser Price/Stock (https://www.mouser.co.uk/ProductDetail/Qorvo/QPL9503TR7?qs=AQlKX63v8RtPsLEEwZb7pw%3D%3D)
+~!Manufacturer_Name (Qorvo)
+~!Manufacturer_Part_Number (QPL9503TR7)
+~!Link Datasheet (https://www.qorvo.com/products/d/da006028)
+~!Height (0.95mm)
+~!3D_Model (QPL9503TR7)
+QPL9503TR7
+1.1!U 2.1!U 3.1!U 4.1!U 9.1!U 8.1!U 7.1!U 6.1!U 5.1!U 

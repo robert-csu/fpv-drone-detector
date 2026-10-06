@@ -1,0 +1,18 @@
+.LTC5582IDD_PBF :1 ;RF Detector 40MHz to 10GHz RMS Pwr Detector w/ 57dB
+SON50P300X300X80-11N-D
+*STM IC
+*NGS
+*PLB 1="VCC" 2="IN+" 3="DEC" 4="IN-" 5="GND_1" 6="OUT" 7="RT2" 8="RT1" 9="EN" 10="FLTR" 11="GND_2"
+*MXP 11
+*DFN LTC5582IDD_PBF
+~!Manufacturer_Name (Analog Devices)
+~!Manufacturer_Part_Number (LTC5582IDD#PBF)
+~!Mouser Part Number (584-LTC5582IDD#PBF)
+~!Link Mouser Price/Stock (https://www.mouser.co.uk/ProductDetail/Analog-Devices/LTC5582IDDPBF?qs=hVkxg5c3xu8kHIuZjtp2RQ%3D%3D)
+~!Arrow Part Number (LTC5582IDD#PBF)
+~!Link Arrow Price/Stock (https://www.arrow.com/en/products/ltc5582iddpbf/analog-devices.html?utm_currency=USD&region=asia)
+~!Link Datasheet (https://ms.componentsearchengine.com/Datasheets/2/LTC5582IDD#PBF.pdf)
+~!Height (0.8mm)
+~!3D_Model (LTC5582IDD#PBF)
+LTC5582IDD_PBF
+1.1!U 2.1!U 3.1!U 4.1!U 5.1!U 11.1!U 10.1!U 9.1!U 8.1!U 7.1!U 6.1!U 
