@@ -151,9 +151,10 @@
 		)
 	)
 	(footprint "TestPoint:TestPoint_THTPad_D2.0mm_Drill1.0mm"
+		(locked yes)
 		(layer "F.Cu")
 		(uuid "b7ae0efa-9d17-447d-b346-64ea73e1fff0")
-		(at 159.785 70.525)
+		(at 35 35)
 		(descr "THT pad as test Point, diameter 2.0mm, hole diameter 1.0mm")
 		(tags "test point THT pad")
 		(property "Reference" "AE1"
@@ -248,8 +249,8 @@
 			)
 		)
 		(pad "1" thru_hole circle
-			(at -124.785 -35.525)
-			(size 1 1)
+			(at 0 0)
+			(size 1.5 1.5)
 			(drill 1)
 			(layers "*.Cu" "*.Mask")
 			(remove_unused_layers no)
