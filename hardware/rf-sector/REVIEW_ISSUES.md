@@ -8,6 +8,8 @@ Independent design review of `rf-sector.kicad_pcb` and `rf-sector.kicad_sch` at 
 
 **Order target: Mon 2026-10-12. Fix every BLOCKER before ordering.**
 
+**Order as one panel of boards with breakaway tabs, not loose singles. See P1.**
+
 When you fix an item, change its **Status** line to `Fixed in <commit>` and say how you verified it.
 
 ## Board facts you need
@@ -153,6 +155,24 @@ When you fix an item, change its **Status** line to `Fixed in <commit>` and say 
 
 ---
 
+## ORDER REQUIREMENT: panel, not loose boards
+
+### P1. Order all sector boards as one panel (tray) with breakaway tabs
+- **Status:** Open (user requirement, not a defect)
+- **Requirement:** Every order ships as a single panel: the 50×50 mm boards side by side in a grid with a small gap between them, joined by breakaway tabs, so the tray can be snapped into individual boards after assembly. Use stamp-hole (mouse-bite) tabs, which give the gap; V-cut does not, the boards would share an edge.
+- **How many:** 2 per device plus spares (CLAUDE.md). A 2×2 panel (4) covers one device with two spares; 2×3 (6) covers both devices with two spares. Decide before ordering, the panel count sets the price break.
+- **How (recommended, no file changes):** at JLCPCB order time choose *Panel by JLCPCB*, enter rows × columns, pick *Stamp hole* rather than *V-cut*, and let JLC add edge rails. The rails are needed for SMT assembly anyway and carry JLC's own fiducials and tooling holes, so none are needed on the board. The single-board Gerbers, BOM and CPL stay exactly as they are; PCBA quantities are entered per single board.
+- **Alternative (full control of tab positions):** build the panel yourself with the KiKit plugin (mouse bites, rails, tab placement) and upload the panel Gerbers instead. Only worth it if JLC's automatic panel puts a tab somewhere unwanted. Check that the KiKit release supports KiCad 10 before relying on it.
+- **Constraints specific to this board:**
+  - Keep the 0.5 mm copper setback from the board edge (already true). Stamp-hole drills sit on the outline and bite about 0.25 mm into the board.
+  - J1 sits on the x = 120 edge, 1.3 mm in, with its plug overhanging that edge. Prefer no tab on that edge, or tabs only at its corners, so breaking the panel does not stress the connector and the plug gets a clean edge. JLC chooses tab positions in *Panel by JLCPCB*; if this matters, use KiKit.
+  - The patch needs a square, symmetric 50×50 ground plane. After snapping, file or sand the tab nubs flush so nothing sticks out past the edge, and place tabs symmetrically (same positions on opposite edges) if you choose them yourself.
+  - Do not add fiducials or tooling holes on the board itself; they belong on the rails. The board is symmetric now, keep it that way.
+  - No copper may bridge between boards on the panel (JLC's panel does not do this; check a KiKit panel).
+- **Depanel:** snap at the tabs by flexing, or cut the tabs with flush cutters, then deburr. If you fit AE1 yourself (see the Assembly nit), depanel first, so the snapping force never goes through the pin solder joint. If JLC fits AE1, snap gently and support the board next to the patch.
+
+---
+
 ## NITS
 
 - **C11 (LDO output cap).** A 1 µF 0402 at 3.3 V bias can derate to about 0.5 µF, right at the TPS7A20's 0.47 µF effective minimum (p.6). Specify a 10 V X5R/X7R part, use 0603, or use 2.2 µF. [R2] No part in the BOM has a voltage rating or dielectric at all.
@@ -172,7 +192,7 @@ When you fix an item, change its **Status** line to `Fixed in <commit>` and say 
   - AE1 is a through-hole part on the top side, while all the SMT parts are on the bottom, so it needs JLC's THT or hand-solder line. Keep AE1 in the CPL: don't export with `--smd-only` or `--exclude-fp-th`.
   - Check the bottom-side rotations of U1 and U2 (SnapEDA footprints) in JLC's 3D preview.
   - [R2] `kicad-cli pcb export pos` without `--exclude-dnp` lists C22/C23; export with it. Export Gerbers and the CPL with the same origin setting (aux origin 120, 70). Also check FL1 (pin 1 toward the LNA) and J1 in the preview.
-  - [R2] AE1 is the only THT part and is trivially hand-soldered. Fitting the three patches yourself avoids JLC's THT line item and the extended-part sourcing risk; the pin needs only a bottom-side solder joint.
+  - [R2] AE1 is the only THT part and is trivially hand-soldered. Fitting the three patches yourself avoids JLC's THT line item and the extended-part sourcing risk; the pin needs only a bottom-side solder joint. Depanel before fitting them (P1).
 - **Mechanical.** J1 is about 2.9 mm tall on the bottom side. If the two boards are mounted back-to-back with their bottoms facing each other, the spacers need at least that much clearance. [R2] The mating plug also overhangs the board edge; the J1 body sits 1.3 mm inside the edge and its courtyard 0.72 mm.
 
 ---
