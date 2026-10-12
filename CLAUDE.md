@@ -208,6 +208,9 @@ like JLCPCB or PCBWay rather than being hand-built.
 
 ## Open items / not yet decided
 
+- **RF sector board has open design-review issues, including 3 blockers that
+  must be fixed before ordering** — see `hardware/rf-sector/REVIEW_ISSUES.md`.
+
 - Confirm front/back is the right placement for the 2 antennas (vs.
   left/right or some other split) — depends on enclosure/carry orientation,
   not yet finalized.
