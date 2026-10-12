@@ -1,0 +1,5 @@
+
+# KiCad lock files and local history
+~*.lck
+.history/
+*.bak
