@@ -112,9 +112,13 @@ direct drone detection. The downlink is the signal that matters.
   pocket enclosure — sourced: Taoglas DCP.5900.12.4.A.02, RHCP, 12x12x4mm
   pin-fed ceramic chip patch, measured return loss well-matched ~5.68-6.0GHz+
   (see PARTS.md — its "DSRC 5850-5925MHz" product name undersells its actual
-  measured bandwidth). Needs a 70x70mm centered ground plane for rated
-  performance and a defined keepout, both real PCB layout constraints, not
-  just a drop-in mechanical part. RHCP polarization was checked against FPV
+  measured bandwidth). Needs a centered ground plane and a defined keepout,
+  both real PCB layout constraints, not just a drop-in mechanical part.
+  Taoglas rates it on 70x70mm, but its datasheet (p.20) also measures
+  50x50mm and 100x100mm: return loss and efficiency are near-identical
+  across 5650-5850MHz, so the RF board was shrunk to 50x50mm. Gain/pattern
+  is only published for 70x70; a smaller plane may cost a few tenths of a
+  dB of peak gain (estimate, unmeasured) — confirm in range testing. RHCP polarization was checked against FPV
   community convention (RHCP is standard for ~90% of circularly-polarized
   FPV gear; LHCP is a niche choice) and found to be the better bet across
   the realistic threat population, not just an accepted risk — see PARTS.md
@@ -167,9 +171,9 @@ like JLCPCB or PCBWay rather than being hand-built.
   same board feeds the LNA over a short trace instead of a connector/cable,
   so no pre-LNA loss eats into the link budget. Two identical boards (plus
   a spare), mounted back-to-back in the enclosure for front/back coverage.
-- Board is sized by the patch's 70x70mm ground-plane requirement; keep the
-  LNA/detector/regulator out of the patch keepout (or on the back side under
-  the ground plane) per the Taoglas layout guide.
+- Board is 50x50mm, patch centered (see the ground-plane note under Antenna
+  selections); keep the LNA/detector/regulator out of the patch keepout (or
+  on the back side under the ground plane) per the Taoglas layout guide.
 - The patch is pin-fed (feed pin through the board), so the PCBA order
   needs through-hole assembly, not just SMT — confirm the fab house offers
   it (JLCPCB and PCBWay both do, as a separate line item).
