@@ -240,7 +240,7 @@
       "internal_id": "",
       "mfg": "",
       "mpn": "",
-      "sch_revision": ""
+      "sch_revision": "1"
     },
     "layer_pairs": [],
     "layer_presets": [],
@@ -262,7 +262,7 @@
   "erc": {
     "erc_exclusions": [
       [
-        "pin_to_pin|1003300|495300|ef74e3ff-0c32-4e2c-b413-5e1c20a9c0f4|24585d92-05eb-4638-844d-cb16b77ca1d9|/e45bb907-6bc5-4108-aece-b77e79125272|/e45bb907-6bc5-4108-aece-b77e79125272|/e45bb907-6bc5-4108-aece-b77e79125272",
+        "pin_to_pin|1016000|533400|ef74e3ff-0c32-4e2c-b413-5e1c20a9c0f4|24585d92-05eb-4638-844d-cb16b77ca1d9|/e45bb907-6bc5-4108-aece-b77e79125272|/e45bb907-6bc5-4108-aece-b77e79125272|/e45bb907-6bc5-4108-aece-b77e79125272",
         ""
       ]
     ],
