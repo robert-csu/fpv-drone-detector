@@ -7,11 +7,11 @@
 		(at 0 -0.5 0)
 		(unlocked yes)
 		(layer "F.SilkS")
-		(uuid "f4bd4f4a-8ce9-42e4-9139-a6ad2977c92e")
+		(uuid "3bfb3c04-6d4f-44e5-aca1-80fcd641431e")
 		(effects
 			(font
 				(size 1 1)
-				(thickness 0.1)
+				(thickness 0.15)
 			)
 		)
 	)
@@ -19,7 +19,7 @@
 		(at 0 1 0)
 		(unlocked yes)
 		(layer "F.Fab")
-		(uuid "701383bd-a30f-4988-8706-865a9e1428de")
+		(uuid "f0e4268e-368c-4231-8469-3775c81dde24")
 		(effects
 			(font
 				(size 1 1)
@@ -32,7 +32,7 @@
 		(unlocked yes)
 		(layer "F.Fab")
 		(hide yes)
-		(uuid "58e44f71-c196-48b2-b135-4b0bd47dd167")
+		(uuid "102f1014-2b20-49e4-a4f3-67e4d99b3877")
 		(effects
 			(font
 				(size 1 1)
@@ -45,7 +45,7 @@
 		(unlocked yes)
 		(layer "F.Fab")
 		(hide yes)
-		(uuid "c4ee2594-6ef8-4db6-8702-fd137a44af3e")
+		(uuid "f090a7ab-7192-4ccc-b86a-1383ef5d2897")
 		(effects
 			(font
 				(size 1 1)
@@ -59,22 +59,22 @@
 		(start -6.2 4.8)
 		(end -4.8 6.2)
 		(stroke
-			(width 0.1)
+			(width 0.15)
 			(type default)
 		)
 		(layer "F.SilkS")
-		(uuid "d2158d3e-bf36-49e4-82d2-81b1d4ccae5e")
+		(uuid "d59adfa9-9c2d-4d13-8b40-36ee00adbead")
 	)
 	(fp_rect
 		(start -6.2 -6.2)
 		(end 6.2 6.2)
 		(stroke
-			(width 0.1)
+			(width 0.15)
 			(type default)
 		)
 		(fill no)
 		(layer "F.SilkS")
-		(uuid "f75c83c8-f508-4eff-9634-0c3086e0aa62")
+		(uuid "77c14258-9de6-49ab-8858-261f830fb55c")
 	)
 	(fp_rect
 		(start -6.5 -6.5)
@@ -85,24 +85,24 @@
 		)
 		(fill no)
 		(layer "F.CrtYd")
-		(uuid "21355773-7a99-43ab-8191-ef5e2444352e")
+		(uuid "f14bc3ef-0afa-4608-9b6c-6272142807cd")
 	)
 	(fp_rect
 		(start -6 -6)
-		(end 6 5.5)
+		(end 6 6)
 		(stroke
 			(width 0.1)
 			(type default)
 		)
 		(fill no)
 		(layer "F.Fab")
-		(uuid "b822ca7e-9403-4e7a-bce4-0e691fa26274")
+		(uuid "9fb7bd75-0c2f-459a-981d-ed0429dc651f")
 	)
 	(fp_text user "${REFERENCE}"
 		(at 0 2.5 0)
 		(unlocked yes)
 		(layer "F.Fab")
-		(uuid "eff6dda0-385d-49a2-a5fb-b8f478b7530f")
+		(uuid "3599120b-2ae8-4b29-9d2e-35376dc99b03")
 		(effects
 			(font
 				(size 1 1)
@@ -112,11 +112,23 @@
 	)
 	(pad "1" thru_hole circle
 		(at 0 0.7)
-		(size 2.5 2.5)
+		(size 1.4 1.4)
 		(drill 1)
 		(layers "*.Cu" "B.Mask")
-		(remove_unused_layers no)
-		(uuid "946dbcdb-aa4a-4dd9-95be-94591ffaefcd")
+		(remove_unused_layers yes)
+		(keep_end_layers yes)
+		(uuid "6078b443-8030-42a0-9a2f-69b0de2e603a")
+		(padstack
+			(mode front_inner_back)
+			(layer "Inner"
+				(shape circle)
+				(size 1.4 1.4)
+			)
+			(layer "B.Cu"
+				(shape circle)
+				(size 2.5 2.5)
+			)
+		)
 	)
 	(embedded_fonts no)
 	(model "${KIPRJMOD}/../lib/3d/DCP.5900.12.4.A.02_Web.STEP"

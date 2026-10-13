@@ -12,7 +12,7 @@ and the project already points at them, so it should open without setup.
 | LNA: QPL9503, wired to Qorvo's 5-6GHz eval circuit, checked against the datasheet | ✅ Done |
 | Filter: BFCN-5750+ between LNA and detector | ✅ Done |
 | Detector: LTC5582 | ⏳ Next session |
-| PCB layout: 70×70mm, 4-layer, patch centered on top, all parts on the bottom | ⏳ After schematic |
+| PCB layout: 50×50mm, 4-layer, patch centered on top, all parts on the bottom | ✅ Routed; design-review fixes applied 2026-10-13 (see hardware/rf-sector/REVIEW_ISSUES.md) |
 
 ### Signal flow
 
@@ -44,7 +44,7 @@ name:
 | J1 | 4-pin connector | Conn_01x04 | JST SH SM04B-SRSS-TB | Cable to the Pico: power in, detector signal out |
 | U1 | TPS7A2033PDBVR | 3.3V LDO | SOT-23-5 (vendor) | Makes 3.3V from the battery. Required: the LTC5582's absolute max is 3.8V and a full LiPo is 4.2V |
 | C10 | Capacitor | 1µF | 0402 | Regulator input bypass |
-| C11 | Capacitor | 1µF | 0402 | Regulator output cap (needed for stability) |
+| C11 | Capacitor | 2.2µF (10V X5R/X7R) | 0402 | Regulator output cap (needed for stability; TPS7A20 needs ≥0.47µF *effective*, and a 1µF 0402 derates to ~0.5µF at 3.3V bias) |
 | AE1 | Taoglas DCP.5900.12.4.A.02 | 5.8GHz patch | THT pad, 1.0mm drill | Receives the drone's video signal |
 | U2 | QPL9503TR7 | LNA | DFN-8 2×2mm (vendor) | Amplifies the antenna signal ~21dB |
 | C1 | Capacitor | 10pF Hi-Q | 0402 | DC block, antenna → LNA input |
@@ -84,7 +84,7 @@ name:
 | DET_INP | C20, C23 (DNP), R20, U3.2 (IN+) | Detector input, DC-blocked by C20 (10pF) |
 | DET_INM | R20, C21, U3.4 (IN−) | R20 (91Ω) across IN+/IN− gives a 50Ω input; C21 (10pF) grounds IN− for RF |
 | VCC_DET | R21 (1.5Ω from +3V3), C24 (1µF), C25 (1nF), U3.1 (VCC), R22, C26 | Filtered detector supply |
-| DET_EN | R22 (100k to VCC_DET), U3.9 (EN) | Detector always on |
+| DET_EN | R22 (0Ω to VCC_DET), U3.9 (EN) | Detector always on. EN tied to VCC per datasheet p.9; a 100k pull-up cannot source the 125–200µA EN input current and would leave EN at ~0.7–1V, below the 1V V_IH (review item B2) |
 | DET_FLTR | C26 (10nF to VCC_DET), U3.10 (FLTR) | Sets output speed: fast enough to see Wi-Fi packet gaps |
 | (RT1/RT2) | R23, R24 (0Ω to GND), U3.8, U3.7 | Temperature compensation disabled |
 | **DET_OUT** | U3.6 (OUT), C27 (1nF to GND), J1.3 | Detector output, ~0.7V idle to ~2.4V max, read by the Pico ADC |

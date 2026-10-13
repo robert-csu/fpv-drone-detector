@@ -208,8 +208,11 @@ like JLCPCB or PCBWay rather than being hand-built.
 
 ## Open items / not yet decided
 
-- **RF sector board has open design-review issues, including 3 blockers that
-  must be fixed before ordering** — see `hardware/rf-sector/REVIEW_ISSUES.md`.
+- RF sector board design review: blockers B1–B3 and should-fix S1–S3/S6
+  were fixed on 2026-10-13 (DRC/ERC clean). Still open before ordering:
+  the order-time items (POFV filled/capped vias for S4, the JLC04161H-7628
+  stackup with impedance control for S1, panelization P1) and the BOM
+  part numbers that are still blank — see `hardware/rf-sector/REVIEW_ISSUES.md`.
 
 - Confirm front/back is the right placement for the 2 antennas (vs.
   left/right or some other split) — depends on enclosure/carry orientation,

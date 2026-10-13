@@ -11,7 +11,7 @@ named, datasheets not yet read.
 
 ## Board architecture (set by the antenna)
 
-- **Top side = antenna side.** Top copper is one solid 70×70mm ground
+- **Top side = antenna side.** Top copper is one solid 50×50mm ground
   plane with the patch at its exact center, and **nothing else on top**:
   no parts, no traces, no silkscreen-heavy logos near the patch. Taoglas
   says a square, symmetric ground plane and a symmetric environment are
@@ -71,9 +71,11 @@ Pick at layout time.
   solder joint.
 - **Size option for the pocket build:** Taoglas's §10.2-10.3 show return
   loss and efficiency nearly identical on a 50×50mm ground plane vs
-  70×70mm. Radiation pattern and axial ratio at 50×50 aren't shown, so
-  70×70 stays the baseline, but 50×50 is a reasonable fallback if the
-  enclosure can't fit two 70mm boards.
+  70×70mm. Radiation pattern and axial ratio at 50×50 aren't shown.
+  **Decision (2026-10-11): the board is 50×50mm** so two fit the pocket
+  enclosure; 70×70 remains Taoglas's datasheet baseline, and the few
+  tenths of a dB of peak gain this may cost are unmeasured until range
+  testing.
 
 ## Power — TI TPS7A2033PDBVR, one per board
 
@@ -181,7 +183,7 @@ Single-ended input configuration (datasheet Fig. 1/3):
 | DEC | NC | Pin 3 floating is allowed |
 | VCC | 1µF + 1nF | Bypass at pin 1, 1nF closest |
 | R1 | 1.5Ω | Series in VCC feed (eval board) |
-| EN | 100k to VCC | Always on. EN must never exceed VCC + 0.3V |
+| EN | 0Ω (R22) to VCC | Always on. EN must never exceed VCC + 0.3V. Not a 100k pull-up: EN sinks 125–200µA, so 100k would leave it at ~0.7–1V, under the 1V V_IH (review B2) |
 | RT1, RT2 | 0Ω to GND | Temperature compensation disabled |
 | FLTR | **10nF to VCC** (see below) | Datasheet minimum is 8nF |
 | OUT | 1nF to GND at pin, then to connector | 100Ω internal series R, ±5mA max |
@@ -241,7 +243,12 @@ preference:
 
 ## Layout rules
 
-- **Stackup (4-layer, 1.6mm):**
+- **Stackup (4-layer, 1.6mm): JLCPCB JLC04161H-7628**, entered in Board
+  Setup → Physical Stackup: 0.035mm outer copper, 0.2104mm 7628 prepreg
+  (εr 4.4), 0.0152mm inner copper, 1.065mm core (εr 4.43). The 0.35mm /
+  0.3mm-gap coplanar line is ~50Ω on this stackup; it would be ~34Ω on
+  the 0.1mm-prepreg JLC04161H-3313, so order exactly this stackup with
+  impedance control.
   - L1 (top): solid GND = antenna ground plane. Only the patch keepout
     is cut out.
   - L2: GND, plus power routing kept away from the RF path if needed.
@@ -254,7 +261,7 @@ preference:
   before the LNA adds to the noise figure).
 - Via-fence both sides of RF traces. Stitch GND vias across the whole board.
 - QPL9503 and LTC5582 paddles fully soldered, via arrays to GND.
-- Board 70×70mm, patch dead center. Put mounting holes and the connector
+- Board 50×50mm, patch dead center. Put mounting holes and the connector
   symmetrically, or as far from the patch as possible, to keep the
   antenna's surroundings symmetric.
 
