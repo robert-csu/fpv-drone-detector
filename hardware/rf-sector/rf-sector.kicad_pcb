@@ -400,7 +400,7 @@
 				(justify mirror)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C17168"
 			(at 0 0 0)
 			(layer "B.Fab")
 			(hide yes)
@@ -411,7 +411,7 @@
 				)
 			)
 		)
-		(property "MPN" ""
+		(property "MPN" "0402WGF0000TCE"
 			(at 0 0 0)
 			(layer "B.Fab")
 			(hide yes)
@@ -589,7 +589,7 @@
 				(justify mirror)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C85874"
 			(at 0 0 0)
 			(layer "B.Fab")
 			(hide yes)
@@ -600,7 +600,7 @@
 				)
 			)
 		)
-		(property "MPN" ""
+		(property "MPN" "GJM1555C1H100JB01D"
 			(at 0 0 0)
 			(layer "B.Fab")
 			(hide yes)
@@ -1708,7 +1708,7 @@
 				(justify mirror)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C1525"
 			(at 0 0 0)
 			(layer "B.Fab")
 			(hide yes)
@@ -1719,7 +1719,7 @@
 				)
 			)
 		)
-		(property "MPN" ""
+		(property "MPN" "CL05B104KO5NNNC"
 			(at 0 0 0)
 			(layer "B.Fab")
 			(hide yes)
@@ -1897,7 +1897,7 @@
 				(justify mirror)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C1523"
 			(at 0 0 0)
 			(layer "B.Fab")
 			(hide yes)
@@ -1908,7 +1908,7 @@
 				)
 			)
 		)
-		(property "MPN" ""
+		(property "MPN" "0402B102K500NT"
 			(at 0 0 0)
 			(layer "B.Fab")
 			(hide yes)
@@ -2086,7 +2086,7 @@
 				(justify mirror)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C29266"
 			(at 0 0 0)
 			(layer "B.Fab")
 			(hide yes)
@@ -2097,7 +2097,7 @@
 				)
 			)
 		)
-		(property "MPN" ""
+		(property "MPN" "CL05A105KO5NNNC"
 			(at 0 0 0)
 			(layer "B.Fab")
 			(hide yes)
@@ -2446,7 +2446,7 @@
 				(justify mirror)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C1523"
 			(at 0 0 0)
 			(layer "B.Fab")
 			(hide yes)
@@ -2457,7 +2457,7 @@
 				)
 			)
 		)
-		(property "MPN" ""
+		(property "MPN" "0402B102K500NT"
 			(at 0 0 0)
 			(layer "B.Fab")
 			(hide yes)
@@ -3011,7 +3011,7 @@
 				(justify mirror)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C85874"
 			(at 0 0 0)
 			(layer "B.Fab")
 			(hide yes)
@@ -3022,7 +3022,7 @@
 				)
 			)
 		)
-		(property "MPN" ""
+		(property "MPN" "GJM1555C1H100JB01D"
 			(at 0 0 0)
 			(layer "B.Fab")
 			(hide yes)
@@ -3773,7 +3773,7 @@
 				(justify mirror)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C1523"
 			(at 0 0 0)
 			(layer "B.Fab")
 			(hide yes)
@@ -3784,7 +3784,7 @@
 				)
 			)
 		)
-		(property "MPN" ""
+		(property "MPN" "0402B102K500NT"
 			(at 0 0 0)
 			(layer "B.Fab")
 			(hide yes)
@@ -4151,7 +4151,7 @@
 				(justify mirror)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C129693"
 			(at 0 0 0)
 			(layer "B.Fab")
 			(hide yes)
@@ -4162,7 +4162,7 @@
 				)
 			)
 		)
-		(property "MPN" ""
+		(property "MPN" "0402WGF909JTCE"
 			(at 0 0 0)
 			(layer "B.Fab")
 			(hide yes)
@@ -4340,7 +4340,7 @@
 				(justify mirror)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C25899"
 			(at 0 0 0)
 			(layer "B.Fab")
 			(hide yes)
@@ -4351,7 +4351,7 @@
 				)
 			)
 		)
-		(property "MPN" ""
+		(property "MPN" "0402WGF4301TCE"
 			(at 0 0 0)
 			(layer "B.Fab")
 			(hide yes)
@@ -5092,7 +5092,7 @@
 				(justify mirror)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C29266"
 			(at 0 0 0)
 			(layer "B.Fab")
 			(hide yes)
@@ -5103,7 +5103,7 @@
 				)
 			)
 		)
-		(property "MPN" ""
+		(property "MPN" "CL05A105KO5NNNC"
 			(at 0 0 0)
 			(layer "B.Fab")
 			(hide yes)
@@ -5279,7 +5279,7 @@
 				(justify mirror)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C1525"
 			(at 0 0 0)
 			(layer "B.Fab")
 			(hide yes)
@@ -5290,7 +5290,7 @@
 				)
 			)
 		)
-		(property "MPN" ""
+		(property "MPN" "CL05B104KO5NNNC"
 			(at 0 0 0)
 			(layer "B.Fab")
 			(hide yes)
@@ -5468,7 +5468,7 @@
 				(justify mirror)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C25767"
 			(at 0 0 0)
 			(layer "B.Fab")
 			(hide yes)
@@ -5479,7 +5479,7 @@
 				)
 			)
 		)
-		(property "MPN" ""
+		(property "MPN" "0402WGF2203TCE"
 			(at 0 0 0)
 			(layer "B.Fab")
 			(hide yes)
@@ -5846,7 +5846,7 @@
 				(justify mirror)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C482091"
 			(at 0 0 0)
 			(layer "B.Fab")
 			(hide yes)
@@ -5857,7 +5857,7 @@
 				)
 			)
 		)
-		(property "MPN" ""
+		(property "MPN" "CRCW04021R50FKED"
 			(at 0 0 0)
 			(layer "B.Fab")
 			(hide yes)
@@ -6035,7 +6035,7 @@
 				(justify mirror)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C15195"
 			(at 0 0 0)
 			(layer "B.Fab")
 			(hide yes)
@@ -6046,7 +6046,7 @@
 				)
 			)
 		)
-		(property "MPN" ""
+		(property "MPN" "CL05B103KB5NNNC"
 			(at 0 0 0)
 			(layer "B.Fab")
 			(hide yes)
@@ -6224,7 +6224,7 @@
 				(justify mirror)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C17168"
 			(at 0 0 0)
 			(layer "B.Fab")
 			(hide yes)
@@ -6235,7 +6235,7 @@
 				)
 			)
 		)
-		(property "MPN" ""
+		(property "MPN" "0402WGF0000TCE"
 			(at 0 0 0)
 			(layer "B.Fab")
 			(hide yes)
@@ -6413,7 +6413,7 @@
 				(justify mirror)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C88895"
 			(at 0 0 0)
 			(layer "B.Fab")
 			(hide yes)
@@ -6424,7 +6424,7 @@
 				)
 			)
 		)
-		(property "MPN" ""
+		(property "MPN" "GJM1555C1H5R6CB01D"
 			(at 0 0 0)
 			(layer "B.Fab")
 			(hide yes)
@@ -7440,7 +7440,7 @@
 				(justify mirror)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C17168"
 			(at 0 0 0)
 			(layer "B.Fab")
 			(hide yes)
@@ -7451,7 +7451,7 @@
 				)
 			)
 		)
-		(property "MPN" ""
+		(property "MPN" "0402WGF0000TCE"
 			(at 0 0 0)
 			(layer "B.Fab")
 			(hide yes)

@@ -179,7 +179,10 @@ like JLCPCB or PCBWay rather than being hand-built.
   it (JLCPCB and PCBWay both do, as a separate line item).
 
 - Deliverables to the fab house: Gerbers, BOM, and a pick-and-place file
-  from the PCB CAD tool (KiCad).
+  from the PCB CAD tool (KiCad). The boards are ordered as a **2×2 tray**
+  built in KiCad (`hardware/rf-sector-panel/`, generated from the single
+  board by `panelize.py`; fab outputs in `hardware/rf-sector/fab/panel/`),
+  ordered as *Panel by Customer*, not via JLC's own panelizer.
 - **Have the fab house source the QPL9503 and LTC5582 with the PCBA
   order** rather than buying them separately and shipping them overseas
   (international shipping, customs, and handling risk for no real gain).
