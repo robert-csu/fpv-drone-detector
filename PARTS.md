@@ -114,3 +114,52 @@ at 2.4GHz. Sits between LNA and detector. Land pattern PL-305.
   doesn't use, 9.5dB min return loss vs ~19dB, and only a 2003 2-page spec.
 
 Need 1x per sector board.
+
+## Alerting — beeper + haptic motor (both devices)
+
+**Beeper: 12085 passive magnetic buzzer, 20-pack** — 12×8.5mm, 42Ω coil,
+listed 3-12V. [Amazon B0GWMC82WK](https://us.amazon.com/dp/B0GWMC82WK)
+- Sold as "passive piezo" but 42Ω means it's an electromagnetic transducer —
+  louder than a true piezo at 3.3V, but draws ~80mA, so it **must** be driven
+  through a transistor, not straight from a GPIO (RP2040 pins are ~12mA).
+- Passive: needs a PWM tone (~2-2.7kHz) to sound, so pitch and beep rate can
+  both scale with threat severity.
+- Rejected: Adafruit PS1240 piezo (#160) — out of stock; 5V active FPV
+  beepers (9×5.5mm) — fixed pitch and rated for 5V, under-driven on the
+  Pico's LiPo rail.
+
+**Haptic: VAKTOK 10mm coin vibration motor, 8-pack** — 10×2.7mm ERM, 3V,
+~10,000 RPM, red(+)/blue(−) wire leads.
+[Amazon B0CC4LXNMZ](https://www.amazon.com/10000RPM-Vibration-Electronic-Button-Type-Vibrating/dp/B0CC4LXNMZ)
+- Same class of part as Adafruit's vibrating mini motor disc (#1201).
+  ~85mA, so also transistor-driven; PWM duty sets vibration strength.
+
+**Driver circuit (one each for beeper and motor):** PN2222A NPN, 1kΩ base
+resistor from the GPIO, 1N4148 flyback diode across the load (cathode to +),
+load powered from VSYS/battery (Pico) or 5V (Pi 4) — not `3V3(OUT)`.
+Pico pins: any non-ADC GPIO (keep GPIO26-28 for the detectors). Pi 4: use
+hardware PWM pins (GPIO12/13/18/19). Transistors/resistors/diodes not yet
+sourced.
+
+Need 1x beeper + 1x motor + 2x driver circuits per device.
+
+## IMU — second sensor (both devices)
+
+**HiLetgo GY-521 MPU-6050 breakout** — 3-axis accelerometer + 3-axis gyro,
+I2C, onboard hardware FIFO. Course handout Appendix A's suggested IMU.
+[Amazon B00LP25V1A](https://www.amazon.com/HiLetgo-MPU-6050-Accelerometer-Gyroscope-Converter/dp/B00LP25V1A)
+- Separate breakout wired with 4 jumpers (3.3V, GND, SDA, SCL) — no change
+  to the RF sector boards. Power VCC from 3.3V, not 5V. Few-mA draw, so
+  `3V3(OUT)` on the Pico is fine (unlike the RF chain).
+- No magnetometer: relative heading only (gyro yaw drifts over minutes).
+  Covers turn detection and step/sway rejection; gives up absolute compass
+  bearing. Add a separate magnetometer board on the same I2C bus if needed.
+- Typically a clone chip — normal for GY-521 boards; multi-pack covers spares.
+  Headers may need soldering.
+- Rejected: ICM-20948 9-DoF (has compass, but the MPU-6050 was chosen);
+  MPU-9250/GY-9250 (discontinued, many clones are MPU-6500 with no
+  magnetometer); BNO055/BNO085 (on-chip vendor fusion firmware — puts
+  orientation logic in code we didn't write, a §3.3 risk); microphone
+  (rejected by the team).
+
+Need 1x per device.

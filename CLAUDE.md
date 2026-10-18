@@ -17,7 +17,11 @@ validation once hardware is in hand.
 - **Raspberry Pi Pico W** — pocket-sized. Same sensing hardware and detection
   concept as the Pi 4, but constrained to lightweight processing (no SDR-style
   DSP). Onboard 2.4GHz Wi-Fi/BT radio is unrelated to detection and unused for
-  it.
+  it. The course handout lists only 40-pin Linux Pis as platforms; using the
+  Pico W was OK'd verbally in class — the instructor said "any Raspberry
+Pi" (not yet confirmed in writing for the Pico specifically). The
+  Linux-only menu mechanisms (kernel driver, SCHED_FIFO, etc.) still need a
+  home on the Pi 4.
 
 Both devices share the same sensing architecture and, as much as possible,
 the same detection logic, but they are **not** expected to hit the same
@@ -40,8 +44,12 @@ math if the threat model changes.
 
 ## Detection architecture
 
-A single sensor type: the 5.8GHz array, which senses the drone's own video
-downlink. A 915MHz control-uplink sensor was previously planned and has
+Two cooperating sensors (course requirement §3.1: two physically distinct
+sensors fused into one decision): the 5.8GHz array, which senses the drone's
+own video downlink, and an IMU on the wearer (see "IMU" below), which tells
+the detector whether an RF change came from the drone or from the wearer's
+own motion. The beeper/haptic motor are actuators, not sensors, and don't
+count toward this. A 915MHz control-uplink sensor was previously planned and has
 been **dropped** — it only senses the pilot's controller (which can be far
 from the drone, ~100-200m effective range vs. the 800m target), so it added
 cost, power, and board complexity for a corroborating cue rather than a
@@ -131,7 +139,28 @@ corroborate a weak 5.8GHz reading, so rejecting ambient 5.8GHz Wi-Fi at long
 range (low SNR) has to come from the 5.8GHz signal itself. Not yet designed
 — candidate cues: FPV video is a continuous transmission while Wi-Fi is
 bursty/duty-cycled, an approaching drone shows a steadily rising power
-trend, and the front/back power ratio from the 2 sectors. See Open items.
+trend, and the front/back power ratio from the 2 sectors — plus IMU fusion
+(below). See Open items.
+
+### IMU (second sensor — wearer motion)
+
+Sourced: HiLetgo GY-521 MPU-6050 breakout (accel + gyro, I2C, hardware
+FIFO) — a separate off-the-shelf board wired to the Pico W / Pi 4, entirely
+independent of the custom RF PCB. See PARTS.md. How it cooperates with RF:
+
+- **Fixed source vs. drone:** when the wearer turns, a fixed Wi-Fi source's
+  power swaps between front/back sectors in step with the gyro-measured turn;
+  a drone's power rises independently of the wearer's motion.
+- **Step/sway rejection:** accelerometer-detected steps explain RF power
+  jitter, so it isn't mistaken for a rising-power (approach) trend.
+- **Relative bearing:** gyro yaw turns front/back into "relative to where I
+  was facing N seconds ago". No magnetometer, so yaw drifts over minutes —
+  no absolute (compass) bearing. Acceptable since alerts are
+  non-directional; a separate magnetometer board can be added on the same
+  I2C bus later if absolute heading is needed.
+
+Wiring: VCC to 3.3V (not 5V, keeps I2C at 3.3V), I2C on Pico GPIO4/5
+(I2C0) or Pi 4 GPIO2/3 (pins 3/5).
 
 ### Pico W hardware note
 
@@ -201,10 +230,13 @@ like JLCPCB or PCBWay rather than being hand-built.
 
 ## Alerting
 
-- Audible beep (piezo buzzer, PWM-driven).
-- Haptic buzz (ERM/LRA vibration motor, PWM via transistor), intensity/
-  frequency increasing with detection confidence/severity from the 5.8GHz
-  signal (proximity proxy).
+- Audible beep: 12085 passive magnetic buzzer (42Ω), PWM tone (~2-2.7kHz)
+  via an NPN transistor driver — too much current (~80mA) for a GPIO.
+- Haptic buzz: VAKTOK 10mm coin ERM vibration motor, PWM via transistor,
+  intensity/frequency increasing with detection confidence/severity from
+  the 5.8GHz signal (proximity proxy).
+- Both loads run off VSYS/battery (Pico) or 5V (Pi 4), not `3V3(OUT)`. See
+  PARTS.md for the driver circuit and rejected alternatives.
 - Alerts are non-directional (single beep/haptic, not per-antenna). Directional
   alerting was considered — the per-antenna bearing data would support it —
   but is not currently being implemented.
@@ -233,6 +265,6 @@ like JLCPCB or PCBWay rather than being hand-built.
 - The Pico W's 5.8GHz RX chain (patch antenna, LNA, detector IC) is now
   fully sourced (see PARTS.md) — remaining hardware gaps are the Pi 4's
   antennas/battery (specs assumed but not sourced to real part numbers),
-  the RF-rail regulator for the custom RF PCB, the piezo buzzer and haptic motor, enclosures for both devices, and an
+  the RF-rail regulator for the custom RF PCB, the alert driver transistors/diodes, enclosures for both devices, and an
   external ADC for the Pi 4 (which, unlike the Pico W, has no native
   analog input pins to read the detector ICs' output).
