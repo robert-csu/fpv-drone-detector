@@ -1,0 +1,204 @@
+# Test Plan
+
+How we validate the detector, from first power-on to field runs. Nothing
+here has been run yet; every number below is a link-budget estimate to be
+replaced by a measurement. Record results inline (date, board, value) as
+each step is done.
+
+Phases run in order. Each one depends on the numbers from the one before
+it: range tests are meaningless until the LNA bias is tuned and the
+detector curve is measured.
+
+## Phase 0: Board bring-up (per sector board)
+
+Do this on every board, including the spare, before anything else.
+
+1. **Visual check.** Look under magnification for solder bridges on the
+   QPL9503/LTC5582 DFNs and confirm the patch pin is soldered.
+2. **Power on current-limited.** Bench supply at 3.7V (battery voltage),
+   limit ~300mA, into J1 VBAT. Expected draw is ~100mA per board (LNA
+   ~56mA at 5V spec, less at 3.3V, + LTC5582 41.6mA + LDO). A much
+   higher draw means a short; stop.
+3. **Rails.** LDO output 3.3V; VCC_DET within 3.1-3.5V (expected
+   ≈ 3.24V).
+4. **LNA bias (R4).** R4 = 4.3k is the datasheet value for 5V; at 3.3V
+   it gives less current. Measure LNA current and adjust R4 toward the
+   datasheet operating point. Record the final value.
+5. **Detector output, no signal.** DET_OUT with no transmitter nearby =
+   the noise floor voltage. Record it. It should be stable over a few
+   minutes.
+6. **Detector output, any signal.** Hold a phone running a 5GHz Wi-Fi
+   speed test near the patch: DET_OUT must move. This is just a sign of
+   life, not a measurement.
+7. **Pico ADC read.** Wire J1 to the Pico (GPIO26/27) and confirm the
+   ADC reading matches the voltmeter.
+
+## Test rig
+
+The sector board has **no RF input connector**: the patch feeds the LNA
+directly (RF_BOARD.md). So all RF tests are **radiated**, not conducted.
+Range is simulated by attenuating the transmitter, not by moving it.
+
+```
+VTX ──► SMA attenuators ──► RHCP antenna  ~~~ fixed distance (3m) ~~~  sector board
+                (or programmable step attenuator)
+```
+
+### Parts
+
+| Item | Purpose |
+|---|---|
+| Analog VTX, adjustable power (25mW min), SmartAudio/Tramp | Test transmitter. With no camera it still sends a continuous carrier, which is fine for an energy detector. |
+| 5V / 2S supply for the VTX | Check the VTX's input range. |
+| SMA attenuators, DC-6GHz, ≥1W: 10 + 20 + 10dB | Simulate range. The one at the VTX takes full output power. |
+| 50Ω SMA dummy load | Power up / change channels without radiating. |
+| RHCP antenna + one linear antenna | RHCP matches our patch; linear tests the ~3dB polarization-mismatch case. |
+| Optional: HMC624-based programmable step attenuator (0.5dB steps, 31.5dB, to 6GHz), driven by the Pi 4 | Scripted, repeatable approach profiles. Not PE4302 boards: those stop at ~4GHz. |
+| 5GHz Wi-Fi router on channel 149-165 + two laptops running `iperf3` | Controlled interference source with a known duty cycle. |
+| Tape measure, protractor/turntable | Distance and angle. |
+
+### Range equivalence
+
+Free-space path loss at 5.8GHz: FSPL(dB) = 20·log₁₀(d_m) + 47.7.
+
+| Distance | FSPL |
+|---|---|
+| 3m (bench) | 57.3dB |
+| 100m | 87.7dB |
+| 400m | 99.8dB |
+| 800m | 105.8dB |
+
+To make a VTX 3m away look like a transmitter of power P at distance d,
+attenuate by:
+
+```
+attenuation = (VTX_dBm − P_dBm) + (FSPL(d) − FSPL(3m))
+```
+
+Example: emulate a 500mW (27dBm) drone at 800m with a 25mW (14dBm) VTX:
+(14 − 27) + 48.5 = **35.5dB**. Each 20dB less attenuation = the drone 10×
+closer. Correct for the test antenna's gain vs. the ~2dBi assumed in
+RF_BOARD.md.
+
+### Rules
+
+- **Never power the VTX without an antenna or dummy load attached.** It
+  can destroy its output stage in seconds.
+- **Licensing:** most FPV VTXs are not FCC Part 15 certified, so in the US
+  transmitting with one falls under amateur rules (Part 97, 5650-5925MHz).
+  Attenuated power is tiny but it is still transmitting. Get a Technician
+  license or run these tests with a licensed operator (e.g. the
+  university ham club).
+- **Location:** a long hallway or open room, away from metal. Indoor
+  multipath shifts absolute levels by several dB, so trust relative
+  changes more than absolute dBm, and repeat each point a few times.
+- Note the VTX channel used for every test; the BFCN-5750+ passband and
+  the patch match both fall off toward the band edges.
+
+## Phase 1: RF characterization (per sector board)
+
+1. **Detector transfer curve.** VTX at boresight, 3m, step attenuation in
+   2-3dB steps from strong to nothing. Record DET_OUT (V) vs. equivalent
+   input. Fit slope and intercept, compare to the LTC5582 datasheet, and
+   find the real floor. This replaces the ≈ −52dBm estimate in
+   RF_BOARD.md "Range reality check".
+2. **Sensitivity / max range.** From the curve, the attenuation where the
+   signal is first reliably above the noise floor → equivalent range for
+   a 25mW, 200mW, and 500mW drone. **This is the number that decides
+   whether v2 needs a second LNA.**
+3. **Channel sweep.** Repeat a mid-level point across the FPV channels
+   (5650-5925MHz). Expect drop-off at the edges.
+4. **Antenna pattern.** Fixed attenuation, rotate the board in 15° steps
+   through 360°. Gives the real beamwidth, the depth of the side nulls,
+   and the back lobe. Then repeat with **two boards mounted back-to-back**
+   as in the enclosure: the left/right blind spot depth is the key
+   documented limitation, so measure it.
+5. **Polarization.** Swap the RHCP test antenna for the linear one; record
+   the loss (expect ~3dB).
+6. **Saturation.** Minimum attenuation, VTX close: confirm the output
+   clips cleanly (no fold-back) and the LNA doesn't misbehave. This is
+   the "drone very close" case.
+7. **Response time.** Switch the VTX on/off (or toggle a step attenuator)
+   and scope DET_OUT. Confirms DET_FLTR is fast enough to see Wi-Fi
+   packet gaps, which the continuity feature depends on.
+8. **Temperature drift.** Log the no-signal floor and a fixed-signal
+   level while the board warms from cold (fridge → room, or pocket).
+   Baseline tracking has to follow this drift.
+9. **Board-to-board match.** Compare curves between the two (three)
+   boards. The front/back ratio needs per-board calibration if they
+   differ.
+
+## Phase 2: Interference characterization
+
+1. **Controlled Wi-Fi.** Router on channel 149-165 at 3m. Record DET_OUT
+   at the full ADC rate for: idle (beacons only), light browsing, and
+   `iperf3` at increasing rates up to saturation. Gives duty cycle and
+   level vs. load. This is the training data for the continuity feature.
+2. **VTX vs. Wi-Fi side by side.** Same level, same board: VTX alone,
+   Wi-Fi alone (each load), both together. Confirms the continuity score
+   separates them, and how well it holds when they overlap.
+3. **Self-interference.** Run the beeper and haptic motor while recording
+   the no-signal floor. Alerting must not move the readings.
+4. **Digital video (if one can be borrowed).** Record a DJI/Walksnail-
+   class link once to confirm it passes the continuity test.
+
+## Phase 3: IMU
+
+1. **Bring-up.** GY-521 on I2C (Pico GPIO4/5 or Pi 4 pins 3/5), 3.3V.
+   Configure gyro ±1000°/s, accel ±8g, ≥100Hz via FIFO.
+2. **Static noise and bias.** Device still on a table for 5 minutes:
+   gives gyro bias, accel noise, and yaw drift rate.
+3. **Motion-state labels.** Wear the device and record labeled runs:
+   standing, walking, running, turning 90/180°, crouching and standing
+   up, sitting on a bus/car. Tune the motion classifier thresholds from
+   these.
+4. **Fault handling.** Pull the SDA or VCC jumper mid-run; the code must
+   fall back to RF-only, not crash or hang. Also test boot with no IMU.
+
+## Phase 4: Detection logic, offline
+
+All detection logic is a pure function of logged samples, so it runs on a
+laptop against recordings.
+
+- **Log format (every run, from day one):**
+  `t_ms, front_raw, back_raw, ax, ay, az, gx, gy, gz`, plus a notes line
+  at the top (date, location, board IDs, what happened).
+- **Synthetic tests:** ramps with noise, step changes, bursty signals,
+  clipped signals, a dead sector, IMU dropouts, timestamp wraparound.
+- **Recorded tests:** every Phase 1-3 recording becomes a test case with
+  an expected result.
+- **Scripted approaches:** with the programmable attenuator, play
+  constant-velocity dives (attenuation following −20·log₁₀(d₀ − v·t)) at
+  several speeds and transmit powers. Check that time-to-contact
+  (8.686 / slope) tracks the true value.
+- **Must-pass safety test:** a loud, continuous signal appearing during a
+  turn (drone appearing around a corner) must alert. The IMU may lower
+  confidence; it must never veto an absolute-level alert.
+
+## Phase 5: Field tests
+
+1. **Ambient false-alarm runs.** Wear the device for an hour or more in
+   each environment: campus, downtown street, apartment building, busy
+   café, near a rooftop point-to-point link if one can be found. Count
+   alerts per hour. Log everything.
+2. **Line-of-sight range.** Open field, VTX on a tripod at known
+   distances (attenuated per the table above if needed), device worn and
+   carried both ways (pocket for the Pico W, backpack for the Pi 4).
+   Measures body attenuation and the real Pico vs. Pi 4 gap.
+3. **Urban walk-throughs.** Walk a fixed route past corners with a
+   stationary VTX placed partway along; check re-baselining behaves.
+
+## Phase 6: Results
+
+- **Detection vs. false alarms.** Sweep the alert thresholds over all
+  recordings; plot detection rate (at each equivalent range) against
+  false alarms per hour. Pick an operating point (target: ≤1 false alarm
+  per hour) and report detection range at that point.
+- **Warning time.** Equivalent detection range ÷ 40m/s, per drone power,
+  per device. Compare against the 20s / 800m target.
+- **Power.** Measured current → real battery runtime (estimate ~4.5h on
+  the Pico W).
+- **Known limitations to state:** stationary drone vs. stationary 5.8GHz
+  infrastructure (cameras, PtP links) can't be told apart; left/right and
+  overhead blind spots (measured depth from Phase 1.4); urban range is
+  limited by line of sight, not by the link budget.
