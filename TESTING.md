@@ -146,6 +146,15 @@ RF_BOARD.md.
 
 1. **Bring-up.** GY-521 on I2C (Pico GPIO4/5 or Pi 4 pins 3/5), 3.3V.
    Configure gyro ±1000°/s, accel ±8g, ≥100Hz via FIFO.
+   Check script: `firmware/pico/imu_check.py` (runs at default ±2g /
+   ±250°/s; scan, WHO_AM_I, still check, then live stream).
+   - 2026-10-21, Pico W, both GY-521 boards: scan 0x68, WHO_AM_I 0x68
+     (genuine), 0 I2C errors over ~30s of motion + wire wiggling, all 6
+     axes reached ±full scale both ways (the defaults clip in normal
+     handling, so ±8g/±1000°/s is needed).
+     - IMU #1: |a| 1.047g, gyro bias −6.4/+3.8/−0.1°/s, 24.9°C.
+     - IMU #2: |a| 1.016g, gyro bias −0.6/+0.3/+1.5°/s, 30.7°C.
+     The two boards' biases differ, so calibrate per board at startup.
 2. **Static noise and bias.** Device still on a table for 5 minutes:
    gives gyro bias, accel noise, and yaw drift rate.
 3. **Motion-state labels.** Wear the device and record labeled runs:
