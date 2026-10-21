@@ -139,6 +139,14 @@ RF_BOARD.md.
    separates them, and how well it holds when they overlap.
 3. **Self-interference.** Run the beeper and haptic motor while recording
    the no-signal floor. Alerting must not move the readings.
+   - 2026-10-21, IMU vs. haptic motor (`firmware/pico/imu_haptic_check.py`,
+     IMU still, motor at 100%): without suppression caps, 272 I2C errors
+     in 3s (nearly every read) even with the motor mechanically isolated,
+     so electrical noise, not vibration. Adding 0.1µF across the motor +
+     10µF VSYS-GND brought it to 0 errors. Motor-on noise 0.047g / 1.6°/s
+     vs. 0.006g / 0.16°/s off: vibration through the table, which the
+     motion classifier will see in the enclosure. Repeat for the beeper
+     and for the RF floor once the sector boards arrive.
 4. **Digital video (if one can be borrowed).** Record a DJI/Walksnail-
    class link once to confirm it passes the continuity test.
 

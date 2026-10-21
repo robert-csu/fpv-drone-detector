@@ -141,6 +141,13 @@ Pico pins: any non-ADC GPIO (keep GPIO26-28 for the detectors). Pi 4: use
 hardware PWM pins (GPIO12/13/18/19). Transistors/resistors/diodes not yet
 sourced.
 
+**Motor noise suppression (required):** 0.1µF ceramic ("104") across the
+motor terminals + 10µF electrolytic from VSYS to GND at the driver. Without
+them the running motor broke nearly every IMU I2C read (272 errors in 3s);
+with them, 0. Bench-tested 2026-10-21 (TESTING.md Phase 2.3).
+Breadboard prototype used S8050 (substitute for PN2222A), 1N4001 (for
+1N4148), 1kΩ, motor on GPIO15.
+
 Need 1x beeper + 1x motor + 2x driver circuits per device.
 
 ## IMU — second sensor (both devices)
