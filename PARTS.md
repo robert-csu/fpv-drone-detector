@@ -150,6 +150,27 @@ Breadboard prototype used S8050 (substitute for PN2222A), 1N4001 (for
 
 Need 1x beeper + 1x motor + 2x driver circuits per device.
 
+**Pico W carrier board: perfboard (decided 2026-10-21).** The breadboard is
+for bring-up only. The finished pocket build moves to a single soldered
+perfboard carrier (5×7cm, 24×18 holes): both driver circuits (beeper on
+GPIO14, motor on GPIO15, same through-hole parts as the breadboard), the
+motor noise-suppression caps, an IMU header (GPIO4/5), battery/charger
+leads, and the two JST-SH cables to the RF sector boards. The Pico sits
+beside it, connected by female-female jumpers to male pins on the carrier
+(updated 2026-10-22). One board for
+everything, not a small board per part. The driver section is ~15×25mm,
+smaller than the Pico (51×21mm). Chosen over a custom KiCad carrier PCB
+because it needs no fab order or wait and reuses a circuit already proven
+on the breadboard. A KiCad carrier is a possible v2 for the Dec 10 final
+build if time allows; it can't arrive by Oct 28. The RF sector boards are
+already ordered, so the drivers can't go on those. Hole-by-hole layout,
+wiring, and build/test order: CARRIER_BOARD.md. The carrier adds two parts
+to the power path: a slide switch (SW1) and a diode (D3) from battery to
+VSYS. D3 is a spare 1N4001 for now (~0.8V drop); a 1N5817 Schottky
+(~0.3V) is a drop-in upgrade. SW1 is a stand-in wire until a switch is
+bought. D3 stops the Pico's own USB from back-feeding the LiPo
+while firmware is being flashed. The RF boards tap the battery before D3.
+
 ## IMU — second sensor (both devices)
 
 **HiLetgo GY-521 MPU-6050 breakout** — 3-axis accelerometer + 3-axis gyro,

@@ -13,6 +13,15 @@ detector curve is measured.
 
 Do this on every board, including the spare, before anything else.
 
+In plain terms: does the board draw sane power, is the amplifier (LNA)
+turned up the right amount, and does the output voltage react to a 5GHz
+signal? **Step 6 is the go/no-go:** if DET_OUT jumps when a phone is held
+next to the patch, the board works and everything after is measuring how
+well.
+
+Tools: multimeter, bench supply with current limit (or the LiPo), a phone
+with a 5GHz hotspot or Wi-Fi.
+
 1. **Visual check.** Look under magnification for solder bridges on the
    QPL9503/LTC5582 DFNs and confirm the patch pin is soldered.
 2. **Power on current-limited.** Bench supply at 3.7V (battery voltage),
@@ -22,14 +31,34 @@ Do this on every board, including the spare, before anything else.
 3. **Rails.** LDO output 3.3V; VCC_DET within 3.1-3.5V (expected
    ≈ 3.24V).
 4. **LNA bias (R4).** R4 = 4.3k is the datasheet value for 5V; at 3.3V
-   it gives less current. Measure LNA current and adjust R4 toward the
-   datasheet operating point. Record the final value.
-5. **Detector output, no signal.** DET_OUT with no transmitter nearby =
-   the noise floor voltage. Record it. It should be stable over a few
-   minutes.
+   it gives less current. There's no LNA test point, so get its current
+   by subtraction:
+   - I_total: multimeter (mA range) in series with J1 pin 1.
+   - I_det: voltage across R21 (1.5Ω, LTC5582 VCC feed) ÷ 1.5Ω.
+     Expect ≈ 62mV → 41.6mA.
+   - I_LNA ≈ I_total − I_det (LDO quiescent current is negligible).
+
+   Target ≈ 56mA, **never above 90mA** (QPL9503 max). Lower R4 = more
+   current. Tune on a spare board first (4 built, 2 needed), then copy
+   the value to the others. Record:
+
+   | Board | R4 | I_total | V(R21) | I_LNA |
+   |---|---|---|---|---|
+   | | | | | |
+5. **Detector output, no signal.** DET_OUT (J1 pin 3) with no
+   transmitter nearby = the noise floor voltage. Expect ≈ 0.69V
+   (RF_BOARD.md). Record it. It should be stable over a few minutes. A
+   reading near 0V means the detector is off (check EN / R22 = 0Ω).
 6. **Detector output, any signal.** Hold a phone running a 5GHz Wi-Fi
    speed test near the patch: DET_OUT must move. This is just a sign of
    life, not a measurement.
+
+   From here on, DET_OUT converts to power at the detector input with the
+   LTC5582 datasheet slope (to be replaced by the Phase 1.1 fit):
+
+   ```
+   P_det (dBm) = DET_OUT / 0.0309 − 74.7      (31mV per dB)
+   ```
 7. **Pico ADC read.** Wire J1 to the Pico (GPIO26/27) and confirm the
    ADC reading matches the voltmeter.
 
@@ -102,12 +131,33 @@ RF_BOARD.md.
    input. Fit slope and intercept, compare to the LTC5582 datasheet, and
    find the real floor. This replaces the ≈ −52dBm estimate in
    RF_BOARD.md "Range reality check".
+
+   Also compare each point against the link-budget prediction:
+
+   ```
+   P_det = VTX_dBm − attenuation + 2 (test ant.) + 6 (patch) − 57.3 (3m) + 21 (LNA) − 2 (filter)
+   ```
+
+   e.g. 25mW VTX, 0dB attenuation → −16.3dBm → DET_OUT ≈ 1.80V. The
+   measured shortfall in dB is the board's total unmodeled loss
+   (antenna detuning + mismatch + trace + LNA gain at 3.3V together).
+   Subtract it from the 800m budget for a measured range estimate.
 2. **Sensitivity / max range.** From the curve, the attenuation where the
    signal is first reliably above the noise floor → equivalent range for
    a 25mW, 200mW, and 500mW drone. **This is the number that decides
    whether v2 needs a second LNA.**
-3. **Channel sweep.** Repeat a mid-level point across the FPV channels
-   (5650-5925MHz). Expect drop-off at the edges.
+3. **Channel sweep (antenna tuning check).** Repeat a mid-level point
+   across the FPV channels (5650-5925MHz), same distance and angle.
+   Expect drop-off at the edges. This is the only tuning check possible
+   without an RF connector: a well-tuned patch peaks near 5800MHz; if
+   the peak sits off-center or one band edge falls off hard, the patch
+   is detuned (e.g. by the 50x50mm ground plane vs. Taoglas's 70x70mm).
+
+   **RF trace impedance is not measured directly.** That needs a VNA and
+   a test coupon (or cutting a coax pigtail onto a spare board). It
+   doesn't matter much: the line is ~24mm, and even 40Ω or 33Ω instead
+   of 50Ω costs only ~0.05dB or ~0.2dB of mismatch loss. Any real
+   problem shows up in the 1.1 shortfall.
 4. **Antenna pattern.** Fixed attenuation, rotate the board in 15° steps
    through 360°. Gives the real beamwidth, the depth of the side nulls,
    and the back lobe. Then repeat with **two boards mounted back-to-back**

@@ -237,6 +237,11 @@ like JLCPCB or PCBWay rather than being hand-built.
   the 5.8GHz signal (proximity proxy).
 - Both loads run off VSYS/battery (Pico) or 5V (Pi 4), not `3V3(OUT)`. See
   PARTS.md for the driver circuit and rejected alternatives.
+- Pico W build: the breadboard is bring-up only. The final pocket build is
+  one soldered **perfboard carrier** (both drivers + IMU header + battery
+  and RF-board connectors; the Pico sits beside it on female-female
+  jumpers), not a custom PCB. A KiCad
+  carrier is a possible v2. Layout: CARRIER_BOARD.md.
 - Alerts are non-directional (single beep/haptic, not per-antenna). Directional
   alerting was considered — the per-antenna bearing data would support it —
   but is not currently being implemented.
