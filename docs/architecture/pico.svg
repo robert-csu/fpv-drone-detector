@@ -9,7 +9,7 @@
 <g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(4 710.25)">
 <title>pico</title>
 <polygon fill="white" stroke="transparent" points="-4,4 -4,-710.25 863,-710.25 863,4 -4,4"/>
-<text text-anchor="middle" x="429.5" y="-692.65" font-family="Helvetica" font-size="12.00">Pico W: data flow and rates (dashed = proposed, solid = running in firmware/pico today)</text>
+<text text-anchor="middle" x="429.5" y="-692.65" font-family="Helvetica" font-size="12.00">Pico W: data flow and rates (dashed = proposed, solid = built and tested in firmware/pico)</text>
 <g id="clust1" class="cluster">
 <title>cluster_dev</title>
 <polygon fill="none" stroke="black" points="8,-604.25 8,-677.25 666,-677.25 666,-604.25 8,-604.25"/>
@@ -22,7 +22,7 @@
 </g>
 <g id="clust3" class="cluster">
 <title>cluster_c1</title>
-<polygon fill="none" stroke="black" points="205,-244 205,-322 496,-322 496,-244 205,-244"/>
+<polygon fill="none" stroke="black" points="209,-244 209,-322 492,-322 492,-244 209,-244"/>
 <text text-anchor="middle" x="350.5" y="-308.4" font-family="Helvetica" font-size="12.00">Core 1: capture (_thread)</text>
 </g>
 <g id="clust4" class="cluster">
@@ -40,15 +40,16 @@
 <!-- adc -->
 <g id="node5" class="node">
 <title>adc</title>
-<path fill="none" stroke="black" stroke-dasharray="5,2" d="M353,-525.62C353,-525.62 245,-525.62 245,-525.62 239,-525.62 233,-519.62 233,-513.62 233,-513.62 233,-501.62 233,-501.62 233,-495.62 239,-489.62 245,-489.62 245,-489.62 353,-489.62 353,-489.62 359,-489.62 365,-495.62 365,-501.62 365,-501.62 365,-513.62 365,-513.62 365,-519.62 359,-525.62 353,-525.62"/>
-<text text-anchor="middle" x="299" y="-510.62" font-family="Helvetica" font-size="10.00">ADC + 4&#45;entry FIFO</text>
-<text text-anchor="middle" x="299" y="-499.62" font-family="Helvetica" font-size="10.00">500 ksps total, round&#45;robin</text>
+<path fill="none" stroke="black" d="M353,-528.12C353,-528.12 245,-528.12 245,-528.12 239,-528.12 233,-522.12 233,-516.12 233,-516.12 233,-499.12 233,-499.12 233,-493.12 239,-487.12 245,-487.12 245,-487.12 353,-487.12 353,-487.12 359,-487.12 365,-493.12 365,-499.12 365,-499.12 365,-516.12 365,-516.12 365,-522.12 359,-528.12 353,-528.12"/>
+<text text-anchor="middle" x="299" y="-516.12" font-family="Helvetica" font-size="10.00">ADC + 4&#45;entry FIFO</text>
+<text text-anchor="middle" x="299" y="-505.12" font-family="Helvetica" font-size="10.00">500 ksps total, round&#45;robin</text>
+<text text-anchor="middle" x="299" y="-494.12" font-family="Helvetica" font-size="10.00">(DIV = 0, back&#45;to&#45;back)</text>
 </g>
 <!-- front&#45;&gt;adc -->
 <g id="edge1" class="edge">
 <title>front&#45;&gt;adc</title>
-<path fill="none" stroke="black" d="M126.37,-612.22C161.74,-591 222.29,-554.66 261.46,-531.15"/>
-<polygon fill="black" stroke="black" points="263.67,-533.91 270.45,-525.76 260.07,-527.9 263.67,-533.91"/>
+<path fill="none" stroke="black" d="M126.37,-612.22C160.53,-591.72 218.2,-557.12 257.39,-533.59"/>
+<polygon fill="black" stroke="black" points="259.67,-536.31 266.44,-528.16 256.07,-530.31 259.67,-536.31"/>
 <text text-anchor="middle" x="240" y="-578.05" font-family="Helvetica" font-size="9.00">analog 0.7–2.4 V</text>
 <text text-anchor="middle" x="240" y="-568.05" font-family="Helvetica" font-size="9.00">~70 kHz BW</text>
 </g>
@@ -62,8 +63,8 @@
 <!-- back&#45;&gt;adc -->
 <g id="edge2" class="edge">
 <title>back&#45;&gt;adc</title>
-<path fill="none" stroke="black" d="M294.71,-612.22C295.53,-592.4 296.9,-559.39 297.87,-535.96"/>
-<polygon fill="black" stroke="black" points="301.36,-536.09 298.28,-525.96 294.37,-535.8 301.36,-536.09"/>
+<path fill="none" stroke="black" d="M294.71,-612.22C295.5,-593.08 296.8,-561.63 297.77,-538.39"/>
+<polygon fill="black" stroke="black" points="301.26,-538.51 298.18,-528.37 294.27,-538.22 301.26,-538.51"/>
 <text text-anchor="middle" x="332" y="-578.05" font-family="Helvetica" font-size="9.00">analog 0.7–2.4 V</text>
 <text text-anchor="middle" x="332" y="-568.05" font-family="Helvetica" font-size="9.00">~70 kHz BW</text>
 </g>
@@ -114,47 +115,47 @@
 <!-- dma -->
 <g id="node6" class="node">
 <title>dma</title>
-<path fill="none" stroke="black" stroke-dasharray="5,2" d="M350,-413C350,-413 248,-413 248,-413 242,-413 236,-407 236,-401 236,-401 236,-389 236,-389 236,-383 242,-377 248,-377 248,-377 350,-377 350,-377 356,-377 362,-383 362,-389 362,-389 362,-401 362,-401 362,-407 356,-413 350,-413"/>
+<path fill="none" stroke="black" d="M352.5,-413C352.5,-413 245.5,-413 245.5,-413 239.5,-413 233.5,-407 233.5,-401 233.5,-401 233.5,-389 233.5,-389 233.5,-383 239.5,-377 245.5,-377 245.5,-377 352.5,-377 352.5,-377 358.5,-377 364.5,-383 364.5,-389 364.5,-389 364.5,-401 364.5,-401 364.5,-407 358.5,-413 352.5,-413"/>
 <text text-anchor="middle" x="299" y="-398" font-family="Helvetica" font-size="10.00">DMA, ping&#45;pong</text>
-<text text-anchor="middle" x="299" y="-387" font-family="Helvetica" font-size="10.00">2 × 5 ms blocks = 10 KB</text>
+<text text-anchor="middle" x="299" y="-387" font-family="Helvetica" font-size="10.00">2 × 10 ms blocks = 20 KB</text>
 </g>
 <!-- adc&#45;&gt;dma -->
 <g id="edge3" class="edge">
 <title>adc&#45;&gt;dma</title>
-<path fill="none" stroke="black" stroke-dasharray="5,2" d="M299,-489.34C299,-471.64 299,-443.88 299,-423.22"/>
-<polygon fill="black" stroke="black" points="302.5,-423.16 299,-413.16 295.5,-423.16 302.5,-423.16"/>
-<text text-anchor="middle" x="337" y="-452.8" font-family="Helvetica" font-size="9.00">2 × 250 ksps × 2 B</text>
-<text text-anchor="middle" x="337" y="-442.8" font-family="Helvetica" font-size="9.00">= 1 MB/s</text>
+<path fill="none" stroke="black" d="M299,-487.1C299,-469.41 299,-443.16 299,-423.38"/>
+<polygon fill="black" stroke="black" points="302.5,-423.15 299,-413.15 295.5,-423.15 302.5,-423.15"/>
+<text text-anchor="middle" x="355.5" y="-452.8" font-family="Helvetica" font-size="9.00">2 × 250 ksps × 2 B = 1 MB/s</text>
+<text text-anchor="middle" x="355.5" y="-442.8" font-family="Helvetica" font-size="9.00">(measured 499.7 ksps)</text>
 </g>
 <!-- feat -->
 <g id="node10" class="node">
 <title>feat</title>
-<path fill="none" stroke="black" stroke-dasharray="5,2" d="M372.5,-293C372.5,-293 225.5,-293 225.5,-293 219.5,-293 213.5,-287 213.5,-281 213.5,-281 213.5,-264 213.5,-264 213.5,-258 219.5,-252 225.5,-252 225.5,-252 372.5,-252 372.5,-252 378.5,-252 384.5,-258 384.5,-264 384.5,-264 384.5,-281 384.5,-281 384.5,-287 378.5,-293 372.5,-293"/>
-<text text-anchor="middle" x="299" y="-281" font-family="Helvetica" font-size="10.00">RF feature extraction, per 50 ms:</text>
-<text text-anchor="middle" x="299" y="-270" font-family="Helvetica" font-size="10.00">mean, peak, gap fraction per sector</text>
-<text text-anchor="middle" x="299" y="-259" font-family="Helvetica" font-size="10.00">(needs viper/C to keep up)</text>
+<path fill="none" stroke="black" d="M368.5,-293C368.5,-293 229.5,-293 229.5,-293 223.5,-293 217.5,-287 217.5,-281 217.5,-281 217.5,-264 217.5,-264 217.5,-258 223.5,-252 229.5,-252 229.5,-252 368.5,-252 368.5,-252 374.5,-252 380.5,-258 380.5,-264 380.5,-264 380.5,-281 380.5,-281 380.5,-287 374.5,-293 368.5,-293"/>
+<text text-anchor="middle" x="299" y="-281" font-family="Helvetica" font-size="10.00">RF feature extraction (viper):</text>
+<text text-anchor="middle" x="299" y="-270" font-family="Helvetica" font-size="10.00">mean, peak, gap count per sector</text>
+<text text-anchor="middle" x="299" y="-259" font-family="Helvetica" font-size="10.00">3.2 ms per block = 32% of a core</text>
 </g>
 <!-- dma&#45;&gt;feat -->
 <g id="edge5" class="edge">
 <title>dma&#45;&gt;feat</title>
-<path fill="none" stroke="black" stroke-dasharray="5,2" d="M299,-376.99C299,-357.86 299,-326.45 299,-303.24"/>
+<path fill="none" stroke="black" d="M299,-376.99C299,-357.86 299,-326.45 299,-303.24"/>
 <polygon fill="black" stroke="black" points="302.5,-303.22 299,-293.22 295.5,-303.22 302.5,-303.22"/>
-<text text-anchor="middle" x="327" y="-342.8" font-family="Helvetica" font-size="9.00">1 block / 5 ms</text>
-<text text-anchor="middle" x="327" y="-332.8" font-family="Helvetica" font-size="9.00">(5 KB each)</text>
+<text text-anchor="middle" x="346" y="-342.8" font-family="Helvetica" font-size="9.00">1 block / 10 ms</text>
+<text text-anchor="middle" x="346" y="-332.8" font-family="Helvetica" font-size="9.00">(5000 samples, 10 KB)</text>
 </g>
 <!-- imurd -->
 <g id="node11" class="node">
 <title>imurd</title>
-<path fill="none" stroke="black" d="M475.5,-290.5C475.5,-290.5 428.5,-290.5 428.5,-290.5 422.5,-290.5 416.5,-284.5 416.5,-278.5 416.5,-278.5 416.5,-266.5 416.5,-266.5 416.5,-260.5 422.5,-254.5 428.5,-254.5 428.5,-254.5 475.5,-254.5 475.5,-254.5 481.5,-254.5 487.5,-260.5 487.5,-266.5 487.5,-266.5 487.5,-278.5 487.5,-278.5 487.5,-284.5 481.5,-290.5 475.5,-290.5"/>
-<text text-anchor="middle" x="452" y="-275.5" font-family="Helvetica" font-size="10.00">IMU read</text>
-<text text-anchor="middle" x="452" y="-264.5" font-family="Helvetica" font-size="10.00">every 10 ms</text>
+<path fill="none" stroke="black" d="M471.5,-290.5C471.5,-290.5 424.5,-290.5 424.5,-290.5 418.5,-290.5 412.5,-284.5 412.5,-278.5 412.5,-278.5 412.5,-266.5 412.5,-266.5 412.5,-260.5 418.5,-254.5 424.5,-254.5 424.5,-254.5 471.5,-254.5 471.5,-254.5 477.5,-254.5 483.5,-260.5 483.5,-266.5 483.5,-266.5 483.5,-278.5 483.5,-278.5 483.5,-284.5 477.5,-290.5 471.5,-290.5"/>
+<text text-anchor="middle" x="448" y="-275.5" font-family="Helvetica" font-size="10.00">IMU read</text>
+<text text-anchor="middle" x="448" y="-264.5" font-family="Helvetica" font-size="10.00">every 10 ms</text>
 </g>
 <!-- i2c&#45;&gt;imurd -->
 <g id="edge6" class="edge">
 <title>i2c&#45;&gt;imurd</title>
-<path fill="none" stroke="black" d="M443.66,-489.48C445.21,-449.4 449.07,-349.29 450.95,-300.75"/>
-<polygon fill="black" stroke="black" points="454.45,-300.79 451.34,-290.67 447.45,-300.52 454.45,-300.79"/>
-<text text-anchor="middle" x="474.5" y="-392.8" font-family="Helvetica" font-size="9.00">14 B / 10 ms</text>
+<path fill="none" stroke="black" d="M443.37,-489.48C444.23,-449.4 446.37,-349.29 447.42,-300.75"/>
+<polygon fill="black" stroke="black" points="450.92,-300.74 447.63,-290.67 443.92,-300.59 450.92,-300.74"/>
+<text text-anchor="middle" x="471.5" y="-392.8" font-family="Helvetica" font-size="9.00">14 B / 10 ms</text>
 </g>
 <!-- det -->
 <g id="node13" class="node">
@@ -166,10 +167,10 @@
 <!-- pwm&#45;&gt;det -->
 <g id="edge11" class="edge">
 <title>pwm&#45;&gt;det</title>
-<path fill="none" stroke="black" d="M591.61,-479.38C587.67,-457.07 583,-424.61 583,-396 583,-396 583,-396 583,-156.5 583,-125.3 565.55,-92.57 553.15,-73.24"/>
-<polygon fill="black" stroke="black" points="588.22,-480.26 593.47,-489.46 595.1,-479 588.22,-480.26"/>
-<text text-anchor="middle" x="610" y="-275.3" font-family="Helvetica" font-size="9.00">duty updates</text>
-<text text-anchor="middle" x="610" y="-265.3" font-family="Helvetica" font-size="9.00">10 Hz</text>
+<path fill="none" stroke="black" d="M590.84,-479.42C586.33,-457.12 581,-424.68 581,-396 581,-396 581,-396 581,-156.5 581,-125.51 564.38,-92.72 552.57,-73.32"/>
+<polygon fill="black" stroke="black" points="587.48,-480.43 592.96,-489.49 594.33,-478.98 587.48,-480.43"/>
+<text text-anchor="middle" x="608" y="-275.3" font-family="Helvetica" font-size="9.00">duty updates</text>
+<text text-anchor="middle" x="608" y="-265.3" font-family="Helvetica" font-size="9.00">10 Hz</text>
 </g>
 <!-- flash -->
 <g id="node9" class="node">
@@ -197,36 +198,36 @@
 <!-- ring -->
 <g id="node12" class="node">
 <title>ring</title>
-<polygon fill="none" stroke="black" points="518.5,-178 389.5,-178 385.5,-174 385.5,-137 514.5,-137 518.5,-141 518.5,-178"/>
-<polyline fill="none" stroke="black" points="514.5,-174 385.5,-174 "/>
-<polyline fill="none" stroke="black" points="514.5,-174 514.5,-137 "/>
-<polyline fill="none" stroke="black" points="514.5,-174 518.5,-178 "/>
-<text text-anchor="middle" x="452" y="-166" font-family="Helvetica" font-size="10.00">SPSC ring buffer, lock&#45;free</text>
-<text text-anchor="middle" x="452" y="-155" font-family="Helvetica" font-size="10.00">256 slots × 24 B = 6 KB</text>
-<text text-anchor="middle" x="452" y="-144" font-family="Helvetica" font-size="10.00">(2.5 s at 100 Hz)</text>
+<polygon fill="none" stroke="black" points="514.5,-178 385.5,-178 381.5,-174 381.5,-137 510.5,-137 514.5,-141 514.5,-178"/>
+<polyline fill="none" stroke="black" points="510.5,-174 381.5,-174 "/>
+<polyline fill="none" stroke="black" points="510.5,-174 510.5,-137 "/>
+<polyline fill="none" stroke="black" points="510.5,-174 514.5,-178 "/>
+<text text-anchor="middle" x="448" y="-166" font-family="Helvetica" font-size="10.00">SPSC ring buffer, lock&#45;free</text>
+<text text-anchor="middle" x="448" y="-155" font-family="Helvetica" font-size="10.00">256 slots × 24 B = 6 KB</text>
+<text text-anchor="middle" x="448" y="-144" font-family="Helvetica" font-size="10.00">(2.5 s at 100 Hz)</text>
 </g>
 <!-- feat&#45;&gt;ring -->
 <g id="edge7" class="edge">
 <title>feat&#45;&gt;ring</title>
-<path fill="none" stroke="black" stroke-dasharray="5,2" d="M325.65,-251.82C351.02,-233.08 389.35,-204.77 417.14,-184.25"/>
-<polygon fill="black" stroke="black" points="419.43,-186.9 425.4,-178.15 415.28,-181.27 419.43,-186.9"/>
-<text text-anchor="middle" x="411.5" y="-217.8" font-family="Helvetica" font-size="9.00">20 Hz × 24 B</text>
-<text text-anchor="middle" x="411.5" y="-207.8" font-family="Helvetica" font-size="9.00">= 480 B/s</text>
+<path fill="none" stroke="black" stroke-dasharray="5,2" d="M309.11,-251.91C317.41,-237.4 330.32,-217.98 346,-205 356.67,-196.16 369.3,-188.64 381.97,-182.39"/>
+<polygon fill="black" stroke="black" points="383.62,-185.48 391.18,-178.06 380.64,-179.15 383.62,-185.48"/>
+<text text-anchor="middle" x="393" y="-217.8" font-family="Helvetica" font-size="9.00">5 blocks → 1 record</text>
+<text text-anchor="middle" x="393" y="-207.8" font-family="Helvetica" font-size="9.00">20 Hz × 24 B = 480 B/s</text>
 </g>
 <!-- imurd&#45;&gt;ring -->
 <g id="edge8" class="edge">
 <title>imurd&#45;&gt;ring</title>
-<path fill="none" stroke="black" d="M452,-254.34C452,-236.8 452,-209.23 452,-188.15"/>
-<polygon fill="black" stroke="black" points="455.5,-188.11 452,-178.11 448.5,-188.11 455.5,-188.11"/>
-<text text-anchor="middle" x="481" y="-217.8" font-family="Helvetica" font-size="9.00">100 Hz × 20 B</text>
-<text text-anchor="middle" x="481" y="-207.8" font-family="Helvetica" font-size="9.00">= 2 kB/s</text>
+<path fill="none" stroke="black" d="M448,-254.34C448,-236.8 448,-209.23 448,-188.15"/>
+<polygon fill="black" stroke="black" points="451.5,-188.11 448,-178.11 444.5,-188.11 451.5,-188.11"/>
+<text text-anchor="middle" x="477" y="-217.8" font-family="Helvetica" font-size="9.00">100 Hz × 20 B</text>
+<text text-anchor="middle" x="477" y="-207.8" font-family="Helvetica" font-size="9.00">= 2 kB/s</text>
 </g>
 <!-- ring&#45;&gt;det -->
 <g id="edge9" class="edge">
 <title>ring&#45;&gt;det</title>
-<path fill="none" stroke="black" d="M469.58,-136.64C483.82,-120.57 503.94,-97.85 519.19,-80.62"/>
-<polygon fill="black" stroke="black" points="521.81,-82.94 525.82,-73.14 516.57,-78.3 521.81,-82.94"/>
-<text text-anchor="middle" x="522" y="-102.8" font-family="Helvetica" font-size="9.00">≤ 2.5 kB/s</text>
+<path fill="none" stroke="black" d="M466.37,-136.64C481.25,-120.57 502.27,-97.85 518.21,-80.62"/>
+<polygon fill="black" stroke="black" points="520.92,-82.85 525.14,-73.14 515.78,-78.1 520.92,-82.85"/>
+<text text-anchor="middle" x="521" y="-102.8" font-family="Helvetica" font-size="9.00">≤ 2.5 kB/s</text>
 </g>
 <!-- det&#45;&gt;logw -->
 <g id="edge10" class="edge">
