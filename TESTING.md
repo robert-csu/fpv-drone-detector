@@ -61,6 +61,22 @@ with a 5GHz hotspot or Wi-Fi.
    ```
 7. **Pico ADC read.** Wire J1 to the Pico (GPIO26/27) and confirm the
    ADC reading matches the voltmeter.
+8. **Pico ADC throughput** (`firmware/pico/adc_rate_check.py`, no RF board
+   needed). Target: 500 ksps total round-robin (250 ksps per sector),
+   sustained, with feature extraction finishing each 10 ms block in time.
+
+   2026-10-28, Pico W, inputs floating:
+   - Plain `read_u16()` loop: 105 ksps total. DMA is required.
+   - DMA with DIV.INT = 95 (nominally 96 clocks/sample): **249.5 ksps**,
+     half the target; every other conversion trigger is lost. clk_adc
+     confirmed at 48 MHz (divider 0x100).
+   - DMA with DIV = 0 (back-to-back): **498 ksps**, no FIFO overflow.
+     Use DIV = 0.
+   - **PASS** with DIV = 0: sustained ping-pong DMA for 5 s at
+     **499.7 ksps** (500/500 blocks, 0 late, no FIFO overflow). Viper
+     features (mean/max/gap count, both sectors): 3.22 ms avg, 3.23 ms
+     worst per 10 ms block = **32% of one core**. Not yet measured
+     alongside the IMU pipeline on the other core.
 
 ## Test rig
 
