@@ -6,7 +6,7 @@ digraph pico {
   rankdir=TB;
   newrank=true;
   graph [fontname="Helvetica", fontsize=12, nodesep=0.45, ranksep=0.75, labelloc=t,
-         label="Pico W: data flow and rates (dashed = proposed, solid = running in firmware/pico today)"];
+         label="Pico W: data flow and rates (dashed = proposed, solid = built and tested in firmware/pico)"];
   node  [fontname="Helvetica", fontsize=10, shape=box, style="rounded"];
   edge  [fontname="Helvetica", fontsize=9];
 
@@ -20,8 +20,8 @@ digraph pico {
 
   subgraph cluster_hw {
     label="RP2040 hardware (no OS kernel)"; style=solid;
-    adc   [label="ADC + 4-entry FIFO\n500 ksps total, round-robin", style="rounded,dashed"];
-    dma   [label="DMA, ping-pong\n2 × 5 ms blocks = 10 KB", style="rounded,dashed"];
+    adc   [label="ADC + 4-entry FIFO\n500 ksps total, round-robin\n(DIV = 0, back-to-back)"];
+    dma   [label="DMA, ping-pong\n2 × 10 ms blocks = 20 KB"];
     i2c   [label="I2C0 @ 100 kHz\nGPIO4/5"];
     pwm   [label="PWM slices\nGPIO14 beeper, GPIO15 motor"];
     flash [label="QSPI flash\nMicroPython FS (~848 KB)", shape=cylinder];
@@ -29,7 +29,7 @@ digraph pico {
 
   subgraph cluster_c1 {
     label="Core 1: capture (_thread)"; style=solid;
-    feat  [label="RF feature extraction, per 50 ms:\nmean, peak, gap fraction per sector\n(needs viper/C to keep up)", style="rounded,dashed"];
+    feat  [label="RF feature extraction (viper):\nmean, peak, gap count per sector\n3.2 ms per block = 32% of a core"];
     imurd [label="IMU read\nevery 10 ms"];
   }
 
@@ -49,11 +49,11 @@ digraph pico {
   // inputs, flowing down
   front -> adc   [label="analog 0.7–2.4 V\n~70 kHz BW"];
   back  -> adc   [label="analog 0.7–2.4 V\n~70 kHz BW"];
-  adc   -> dma   [style=dashed, label="2 × 250 ksps × 2 B\n= 1 MB/s"];
+  adc   -> dma   [label="2 × 250 ksps × 2 B = 1 MB/s\n(measured 499.7 ksps)"];
   imu   -> i2c   [label="100 Hz × 14 B\n= 1.4 kB/s"];
-  dma   -> feat  [style=dashed, label="1 block / 5 ms\n(5 KB each)"];
+  dma   -> feat  [label="1 block / 10 ms\n(5000 samples, 10 KB)"];
   i2c   -> imurd [label="14 B / 10 ms"];
-  feat  -> ring  [style=dashed, label="20 Hz × 24 B\n= 480 B/s"];
+  feat  -> ring  [style=dashed, label="5 blocks → 1 record\n20 Hz × 24 B = 480 B/s"];
   imurd -> ring  [label="100 Hz × 20 B\n= 2 kB/s"];
   ring  -> det   [label="≤ 2.5 kB/s"];
   det   -> logw  [style=dashed, label="features 480 B/s\n+ IMU @ 10 Hz 200 B/s\n= 680 B/s"];
