@@ -1,0 +1,68 @@
+// Raspberry Pi 4 architecture (entirely proposed). Render: dot -Tsvg pi4.dot -o pi4.svg
+// Layered top to bottom: devices / kernel / user space. Edges drawn with
+// dir=back carry data upward (user space -> kernel -> device).
+digraph pi4 {
+  rankdir=TB;
+  newrank=true;
+  graph [fontname="Helvetica", fontsize=12, nodesep=0.45, ranksep=0.75, labelloc=t,
+         label="Raspberry Pi 4: data flow and rates (all proposed)"];
+  node  [fontname="Helvetica", fontsize=10, shape=box, style="rounded,dashed"];
+  edge  [fontname="Helvetica", fontsize=9, style=dashed];
+
+  subgraph cluster_dev {
+    label="Devices"; style=dashed;
+    front  [label="Front sector board"];
+    back   [label="Back sector board"];
+    adc    [label="SPI ADC (part TBD)\n≥ 250 ksps/ch, 2 ch"];
+    imu    [label="MPU-6050 (GY-521)"];
+    out    [label="Beeper + haptic motor\n(NPN drivers, 5 V)"];
+    sd     [label="microSD", shape=cylinder];
+    client [label="Laptop on LAN\n(log download)"];
+  }
+
+  subgraph cluster_kernel {
+    label="Linux kernel"; style=solid;
+    spi  [label="SPI controller + DMA\n(spidev)"];
+    i2cd [label="i2c-bcm2835 + i2c-dev"];
+    pwmd [label="PWM / GPIO driver"];
+    fs   [label="ext4 + page cache"];
+    net  [label="TCP/IP stack (LAN only)"];
+  }
+
+  subgraph cluster_user {
+    label="User space: one detector process"; style=solid;
+    cap  [label="Capture thread\nSCHED_FIFO, pinned to core 3"];
+    imut [label="IMU thread\n100 Hz"];
+    ring [label="Lock-free SPSC rings", shape=box3d];
+    ana  [label="Analysis thread\nfeatures + detection + IMU fusion"];
+    logt [label="Logger thread\nwrite + fsync"];
+    lan  [label="LAN status/log server\n(read-only)"];
+  }
+
+  { rank=same; front; back; imu; out; sd; client; }
+  { rank=same; adc; }
+  { rank=same; spi; i2cd; pwmd; fs; net; }
+  { rank=same; cap; imut; }
+  { rank=same; ana; logt; lan; }
+
+  // inputs, flowing down
+  front -> adc  [label="analog\n0.7–2.4 V"];
+  back  -> adc  [label="analog\n0.7–2.4 V"];
+  adc   -> spi  [label="2 × 250 ksps × 2 B\n= 1 MB/s"];
+  imu   -> i2cd [label="100 Hz × 14 B\n= 1.4 kB/s"];
+  spi   -> cap  [label="ioctl, 4 KB\n~250 / s"];
+  i2cd  -> imut [label="read()\n100 / s"];
+  cap   -> ring [label="1 MB/s raw"];
+  imut  -> ring [label="100 Hz × 20 B\n= 2 kB/s"];
+  ring  -> ana  [label="1 MB/s + 2 kB/s"];
+  ana   -> logt [label="features 20 Hz × 24 B\n+ IMU 2 kB/s ≈ 2.5 kB/s"];
+  logt  -> lan  [label="log tail,\non request"];
+
+  // outputs, flowing up (dir=back: arrowhead at the upper node)
+  pwmd   -> ana  [dir=back, label="duty updates\n10 Hz"];
+  out    -> pwmd [dir=back, label="PWM"];
+  fs     -> logt [dir=back, label="write 2.5 kB/s\nfsync every 1 s"];
+  sd     -> fs   [dir=back, label="block I/O"];
+  net    -> lan  [dir=back, label="< 10 kB/s"];
+  client -> net  [dir=back, label="TCP"];
+}

@@ -1,0 +1,65 @@
+// Pico W architecture. Render: dot -Tsvg pico.dot -o pico.svg
+// Dashed = proposed (not built yet). Solid = exists in firmware/pico today.
+// Layered top to bottom: devices / RP2040 hardware / cores. Edges drawn with
+// dir=back carry data upward (core -> peripheral -> device).
+digraph pico {
+  rankdir=TB;
+  newrank=true;
+  graph [fontname="Helvetica", fontsize=12, nodesep=0.45, ranksep=0.75, labelloc=t,
+         label="Pico W: data flow and rates (dashed = proposed, solid = running in firmware/pico today)"];
+  node  [fontname="Helvetica", fontsize=10, shape=box, style="rounded"];
+  edge  [fontname="Helvetica", fontsize=9];
+
+  subgraph cluster_dev {
+    label="Devices"; style=solid;
+    front [label="Front sector board\npatch → LNA → BPF → LTC5582", style="rounded,dashed"];
+    back  [label="Back sector board\npatch → LNA → BPF → LTC5582", style="rounded,dashed"];
+    imu   [label="MPU-6050 (GY-521)\naccel + gyro"];
+    out   [label="Beeper + haptic motor\n(NPN drivers)"];
+  }
+
+  subgraph cluster_hw {
+    label="RP2040 hardware (no OS kernel)"; style=solid;
+    adc   [label="ADC + 4-entry FIFO\n500 ksps total, round-robin", style="rounded,dashed"];
+    dma   [label="DMA, ping-pong\n2 × 5 ms blocks = 10 KB", style="rounded,dashed"];
+    i2c   [label="I2C0 @ 100 kHz\nGPIO4/5"];
+    pwm   [label="PWM slices\nGPIO14 beeper, GPIO15 motor"];
+    flash [label="QSPI flash\nMicroPython FS (~848 KB)", shape=cylinder];
+  }
+
+  subgraph cluster_c1 {
+    label="Core 1: capture (_thread)"; style=solid;
+    feat  [label="RF feature extraction, per 50 ms:\nmean, peak, gap fraction per sector\n(needs viper/C to keep up)", style="rounded,dashed"];
+    imurd [label="IMU read\nevery 10 ms"];
+  }
+
+  ring [label="SPSC ring buffer, lock-free\n256 slots × 24 B = 6 KB\n(2.5 s at 100 Hz)", shape=box3d];
+
+  subgraph cluster_c0 {
+    label="Core 0: analysis (main thread)"; labelloc=b; style=solid;
+    det  [label="Detection + IMU fusion\nseq-gap / drop check"];
+    logw [label="Logger\n4 KB write buffer", style="rounded,dashed"];
+  }
+
+  { rank=same; front; back; imu; out; }
+  { rank=same; adc; i2c; pwm; flash; }
+  { rank=same; feat; imurd; }
+  { rank=same; det; logw; }
+
+  // inputs, flowing down
+  front -> adc   [label="analog 0.7–2.4 V\n~70 kHz BW"];
+  back  -> adc   [label="analog 0.7–2.4 V\n~70 kHz BW"];
+  adc   -> dma   [style=dashed, label="2 × 250 ksps × 2 B\n= 1 MB/s"];
+  imu   -> i2c   [label="100 Hz × 14 B\n= 1.4 kB/s"];
+  dma   -> feat  [style=dashed, label="1 block / 5 ms\n(5 KB each)"];
+  i2c   -> imurd [label="14 B / 10 ms"];
+  feat  -> ring  [style=dashed, label="20 Hz × 24 B\n= 480 B/s"];
+  imurd -> ring  [label="100 Hz × 20 B\n= 2 kB/s"];
+  ring  -> det   [label="≤ 2.5 kB/s"];
+  det   -> logw  [style=dashed, label="features 480 B/s\n+ IMU @ 10 Hz 200 B/s\n= 680 B/s"];
+
+  // outputs, flowing up (dir=back: arrowhead at the upper node)
+  pwm   -> det  [dir=back, label="duty updates\n10 Hz"];
+  out   -> pwm  [dir=back, label="2.4 kHz tone\n20 kHz motor PWM"];
+  flash -> logw [dir=back, style=dashed, label="1 × 4 KB write / ~6 s\ncircular, ~15 min kept"];
+}
