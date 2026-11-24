@@ -1,15 +1,44 @@
 #include "detect.h"
 #include "calib.h"
 #include "config.h"
+#include "trend.h"
+
+#include <string.h>
 
 void detect_init(detect_t *detect){
     detect->state = DETECT_IDLE;
     detect->qualifying = 0;
+    memset(detect->history, 0, sizeof(detect->history));
+    detect->history_n = 0;
 }
 
 detect_state_t detect_step(detect_t *detect, const detect_window_t *window){
-    uint16_t loud = window->front_mean > window->back_mean ? window->front_mean : window->back_mean;
-    int qualifies = window->n_blocks > 0 && adc_to_dbm10(loud) >= ALERT_LEVEL_DBM10;
+    int qualifies = 0;
+
+    if(window->n_blocks == 0){
+        detect->history_n = 0;
+    }
+    else{
+        uint16_t loud = window->front_mean > window->back_mean ? window->front_mean : window->back_mean;
+        int32_t level = adc_to_dbm10(loud);
+
+        if(detect->history_n == SLOPE_WINDOWS){
+            memmove(detect->history, detect->history + 1, (SLOPE_WINDOWS - 1) * sizeof(detect->history[0]));
+            detect->history[SLOPE_WINDOWS - 1] = (int16_t)level;
+        }
+        else{
+            detect->history[detect->history_n++] = (int16_t)level;
+        }
+
+        int rising = 0;
+        if(detect->history_n == SLOPE_WINDOWS){
+            int32_t slope = 0;
+            rising = ls_slope_mdb_per_s(detect->history, SLOPE_WINDOWS, &slope) && slope >= SLOPE_MIN_MDB_PER_S;
+        }
+
+        qualifies = level >= ALERT_LEVEL_DBM10 || (level >= MIN_DETECT_DBM10 && rising);
+    }
+
     if(qualifies){
         if(detect->qualifying < CONFIRM_WINDOWS){
             detect->qualifying++;

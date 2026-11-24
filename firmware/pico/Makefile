@@ -19,7 +19,7 @@ $(BUILD)/replay: tools/replay.c $(CORE_SRC)
 
 $(BUILD)/scenario_%: tests/scenarios/scenario_%.c $(CORE_SRC) tests/harness.h
 	mkdir -p $(BUILD)
-	$(CC) $(CFLAGS) $< $(CORE_SRC) -o $@
+	$(CC) $(CFLAGS) $< $(CORE_SRC) -lm -o $@
 
 
 all: $(BUILD)/selftest_pass $(BUILD)/selftest_fail $(BUILD)/selftest_empty $(UNIT_BIN) $(SCENARIO_BIN) $(BUILD)/replay
