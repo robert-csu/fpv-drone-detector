@@ -3,6 +3,8 @@
 
 #include <stdint.h>
 
+#include "config.h"
+
 typedef enum{
     DETECT_IDLE = 0,
     DETECT_WATCH,
@@ -20,6 +22,8 @@ typedef struct{
 typedef struct{
     detect_state_t state;
     uint32_t qualifying;
+    int16_t history[SLOPE_WINDOWS];
+    uint32_t history_n;
 } detect_t;
 
 void detect_init(detect_t *detect);
