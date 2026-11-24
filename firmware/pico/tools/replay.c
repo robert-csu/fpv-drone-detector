@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "../core/detect.h"
+#include "../core/config.h"
 
 int main(void){
     char line[256];
@@ -32,8 +33,12 @@ int main(void){
             fprintf(stderr, "replay: malformed line: %s\n", line);
             return 1;
         }
+        if (front > UINT16_MAX || back > UINT16_MAX) {
+            fprintf(stderr, "replay: value out of range (max 65535): %s\n", line);
+            return 1;
+        }
 
-        detect_window_t window = { .t_ms = t_ms, .n_blocks = 0 };
+        detect_window_t window = { .t_ms = t_ms, .n_blocks = WINDOW_BLOCKS, .front_mean = (uint16_t)front, .back_mean = (uint16_t)back };
         detect_state_t state = detect_step(&detect, &window);
         printf("%u,%s\n", t_ms, detect_state_name(state));
     }

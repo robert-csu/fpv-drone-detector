@@ -24,6 +24,17 @@ static int g_checks_failed = 0;
     } \
 } while(0)
 
+#define CHECK_NEAR(actual, expected, tolerance) do { \
+    g_checks_run++; \
+    long long actual_ = (long long)(actual); \
+    long long expected_ = (long long)(expected); \
+    long long tolerance_ = (long long)(tolerance); \
+    if (actual_ < expected_ - tolerance_ || actual_ > expected_ + tolerance_) { \
+        g_checks_failed++; \
+        fprintf(stderr, "%s:%d: CHECK_NEAR failed: %s = %lld, expected %lld +/- %lld\n",  __FILE__, __LINE__, #actual, actual_, expected_, tolerance_);\
+    } \
+} while(0)
+
 static inline int harness_exit(void){
     if(g_checks_run == 0){
         fprintf(stderr, "harness: test ran zero checks\n");

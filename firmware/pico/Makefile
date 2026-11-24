@@ -2,6 +2,8 @@ CC = gcc
 BUILD = build
 CFLAGS = -std=c17 -Wall -Wextra -Werror -Wconversion -Wshadow -Wpedantic -fsanitize=address,undefined -fno-sanitize-recover=all -g
 CORE_SRC = $(wildcard core/*.c)
+UNIT_BIN = $(patsubst tests/unit/%.c,$(BUILD)/%,$(wildcard tests/unit/test_*.c))
+SCENARIO_BIN = $(patsubst tests/scenarios/%.c,$(BUILD)/%,$(wildcard tests/scenarios/scenario_*.c))
 
 $(BUILD)/selftest_%: tests/selftest/%.c tests/harness.h
 	mkdir -p $(BUILD)
@@ -15,8 +17,12 @@ $(BUILD)/replay: tools/replay.c $(CORE_SRC)
 	mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) tools/replay.c $(CORE_SRC) -o $@
 
+$(BUILD)/scenario_%: tests/scenarios/scenario_%.c $(CORE_SRC) tests/harness.h
+	mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) $< $(CORE_SRC) -o $@
 
-all: $(BUILD)/selftest_pass $(BUILD)/selftest_fail $(BUILD)/selftest_empty $(BUILD)/test_detect_skeleton $(BUILD)/replay
+
+all: $(BUILD)/selftest_pass $(BUILD)/selftest_fail $(BUILD)/selftest_empty $(UNIT_BIN) $(SCENARIO_BIN) $(BUILD)/replay
 
 test: all
 	tools/run_all_tests.sh
