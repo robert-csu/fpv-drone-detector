@@ -1,0 +1,41 @@
+#include <stdio.h>
+#include <stdint.h>
+#include <string.h>
+
+#include "../core/detect.h"
+
+int main(void){
+    char line[256];
+    detect_t detect;
+
+    detect_init(&detect);
+    while (fgets(line, sizeof(line), stdin) != NULL) {
+        size_t n = strlen(line);
+        if (n == sizeof(line) - 1 && line[n - 1] != '\n') {
+            fprintf(stderr, "replay: line too long\n");
+            return 1;
+        }
+        while(n > 0 && (line[n-1] == '\n' || line[n-1] == '\r')) {
+            line[--n] = '\0';
+        }
+        if(n == 0){
+            continue;
+        }
+
+        unsigned t_ms, front, back;
+        int consumed = 0;
+        if (strspn(line, "0123456789,") != n) {
+            fprintf(stderr, "replay: malformed line: %s\n", line);
+            return 1;
+        }
+        if(sscanf(line, "%u,%u,%u%n", &t_ms, &front, &back, &consumed) != 3 || line[consumed] != '\0'){
+            fprintf(stderr, "replay: malformed line: %s\n", line);
+            return 1;
+        }
+
+        detect_window_t window = { .t_ms = t_ms, .n_blocks = 0 };
+        detect_state_t state = detect_step(&detect, &window);
+        printf("%u,%s\n", t_ms, detect_state_name(state));
+    }
+    return 0;
+}
