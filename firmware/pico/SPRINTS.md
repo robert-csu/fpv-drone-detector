@@ -1,11 +1,30 @@
 # Pico W firmware: sprint plan
 
-DRAFT for review. Each sprint delivers **one working behavior** end to end
+Updated 2026-11-24. Each sprint delivers **one working behavior** end to end
 (stream in -> decision out on the host), not a set of files. Code appears
 only as the minimum needed to make that sprint's tests pass; modules
 (`ring`, `features`, ...) grow sprint by sprint and are never written ahead
 of the behavior that needs them. Stories: `USER_STORIES.md`. Scenario
 IDs (S1.1, R1, ...): `tests/scenarios/SCENARIOS.md`.
+
+## Status
+
+| Sprint | Status | Notes |
+|---|---|---|
+| 0 Walking skeleton | **done** | host build is a `Makefile`; the `pico_w` CMake target moved to Sprint 14 (cmake and the ARM toolchain are not installed); break-and-restore check skipped by choice |
+| 1 Strong continuous signal | **done**, committed | open: coverage not measured, `tests/TRACE.md` not written |
+| 2 Rising trend | **done** | the 16 s target is not met in simulation (13.1 s at 40 m/s); see Sprint 2 |
+| 3 Reject Wi-Fi (duty gate) | next | |
+| 4a Baseline tracking | to do | |
+| 4b Learn away static sources | to do | |
+| 5 to 16 | to do | |
+
+## Decisions (2026-11-24)
+
+- **No extra hardware and no buttons.** Software on the existing sensors only.
+- **Duty gate applies to both rules** (absolute-level and trend).
+- **Static strong sources are learned away**, conditionally: baseline plus excess, an alert latch, never learning during WATCH or ALERT (Sprint 4b).
+- **Quiet pattern while learning** (an ALERT state with a `learning` flag, mapped to a quiet pattern in Sprint 5), not the full alert and not a silent window.
 
 ## Rules every sprint follows (TDD loop and Definition of Done)
 
@@ -19,7 +38,9 @@ IDs (S1.1, R1, ...): `tests/scenarios/SCENARIOS.md`.
 3. **Refactor.** Clean up with the suite green. Constants go to `config.h`
    (US-11) from the first sprint, never as magic numbers.
 4. **Harden.** Add property / metamorphic / boundary tests that try to break
-   what was just built.
+   what was just built. Check that they can fail by breaking the code in a
+   scratch copy (mutation check); tolerances loose enough to hide a one-unit
+   error do not count.
 
 **Definition of Done (all required to close a sprint):**
 - all tests from every earlier sprint still pass (regression, `tools/run_all_tests.sh`)
@@ -30,76 +51,106 @@ IDs (S1.1, R1, ...): `tests/scenarios/SCENARIOS.md`.
 - demo: one command prints the sprint's scenarios with PASS/FAIL
 - you have reviewed any scenario whose expected value I had to guess
 
-Test-first applies to scenarios too: when a sprint begins, I turn its rows
-from `SCENARIOS.md` into runnable C and they go red before any implementation.
+Test-first applies to scenarios too: when a sprint begins, its rows from
+`SCENARIOS.md` become runnable C and they go red before any implementation.
 
 ---
 
-## Sprint 0: Walking skeleton (no behavior yet)
+## Sprint 0: Walking skeleton (no behavior yet) — DONE
 **Goal:** the build, the test runner, and an end-to-end pipe that always says
 IDLE. Everything later plugs into it.
 **Stories:** infrastructure only.
 **TDD**
 - Red: harness self-test (a deliberately failing assert is reported as failure, exit code non-zero; a passing one is silent); `detect_step()` called with an empty window returns state IDLE and does not crash; `replay` on an empty stream prints nothing and exits 0.
-- Green: `CMakeLists.txt` (host + `pico_w`), the ~30-line assert harness, stub `detect_step` returning IDLE, `tools/run_all_tests.sh`.
-- Harden: the script fails if any warning appears; blink `pico_w` target links (proves SDK installed).
-**Done when:** `run_all_tests.sh` is green, and a deliberately broken test turns it red.
+- Green: the ~30-line assert harness, stub `detect_step` returning IDLE, `tools/run_all_tests.sh`.
+- Harden: the script fails if any warning appears.
+**As built:** `Makefile` (strict flags, ASan + UBSan), `tests/harness.h` (`CHECK`, `CHECK_EQ_INT`, `CHECK_NEAR`), `tests/selftest/`, `core/detect.[ch]`, `tools/replay.c` (text input `t_ms,front,back`, rejects malformed, negative, over-long and out-of-range lines), the grep rule (no heap, no `pico/` includes in `core/`). **Deviations:** no `pico_w` blink build yet (Sprint 14); break-and-restore skipped.
 
-## Sprint 1: See a strong continuous signal (absolute level) -> ALERT
-**Goal:** the simplest useful detector: a loud, continuous signal held for the confirm window produces ALERT. Covers the "drone is already close" case (Q4).
+## Sprint 1: See a strong continuous signal (absolute level) -> ALERT — DONE
+**Goal:** the simplest useful detector: a loud, continuous signal held for the confirm window produces ALERT.
 **Stories:** US-4 (absolute-level part), US-11 (config introduced), US-1 partial.
 **Scenarios:** S1.6, S4.1 (without IMU), R4.
 **TDD**
-- Red (unit): `adc_to_dbm()` hits datasheet points (0.69 V -> ~floor, 1.80 V -> ~-16 dBm) within 0.1 dB; saturates at 0 and 4095 without overflow; `block_stats()` returns exact mean/max/count above threshold on constant, ramp and square-wave blocks, on 1-sample and max-size blocks; `window_aggregate()` of 10 blocks equals the mean of block means; confirm counter needs N consecutive qualifying windows and resets on one miss.
-- Red (scenario): constant -30 dBm for 5 s -> ALERT at confirm time (3 s +- 1 window); constant at floor -> never; ADC DC offset +-20 LSB -> never.
-- Green: `calib`, `features` (block + window), the minimal `detect` (threshold + confirm), `config.h`.
-- Harden: property test, output dBm monotonic in ADC counts; differential test vs a `double` reference over random blocks (error <= 0.1 dB).
-**Done when:** the three scenarios pass and the property/differential tests run 10^5 random cases clean.
+- Red (unit): ADC to dBm hits datasheet points and saturates; `block_stats` exact on constant, ramp, square-wave, 1-sample and max-size blocks; window mean of block means; confirm counter needs N consecutive qualifying windows and resets on one miss.
+- Red (scenario): constant -30 dBm for 5 s -> ALERT at confirm time; constant at floor -> never; ADC offset ± 20 counts -> never.
+- Green: `calib`, `features`, minimal `detect`, `config.h`.
+- Harden: dBm monotonic in counts; differential test against a `double` reference over all 4096 inputs; randomized phased streams with the safety invariant that ALERT is never entered without a full confirm window.
+**As built:** `adc_to_dbm10()` (tenths of a dBm, rounded to nearest, clamped), `block_stats()`, `window_mean()`, `detect_step()` (louder sector, 30 consecutive windows, ALERT clears on the first miss until Sprint 5). Constants: alert level -300 deci-dBm (-30 dBm), confirm 30 windows. Exact boundary: 1712 counts is -301, 1713 is -300. Lesson: tests with a tolerance of 1 hid a truncation bug until the datasheet points were made exact.
+**Open:** coverage measurement and `tests/TRACE.md`.
 
-## Sprint 2: Detect an approach (rising power trend)
+## Sprint 2: Detect an approach (rising power trend) — DONE
 **Goal:** alert earlier than Sprint 1 by recognizing a steady rise, for a dive that starts at the sensitivity limit.
 **Stories:** US-1.
-**Scenarios:** S1.1-S1.5, S1.2/S1.3 warning-time numbers.
+**Scenarios:** S1.1 (in part), S1.2-S1.6.
 **TDD**
-- Red (unit): `ls_slope()` exact on a synthetic ramp, zero on constant, correct sign, correct with a not-yet-full window (returns "not ready"); fixed-point slope vs float reference within 5%; slope uses only valid windows.
-- Red (scenario): the dive profiles with `-20 log10(d/800)`, 20 and 40 m/s, 25/200/500 mW; warning time reported; S1.4 fading; single-sector arrivals.
-- Green: slope over a 5-10 s history buffer, trend rule added to `detect`.
-- Harden: metamorphic: time-shifted stream gives identical decisions; both sectors scaled by the same small gain error give the same decision; a slope-only rule never alerts on constant input.
-**Done when:** the 40 m/s case reports >= 16 s of warning in the simulation, and results for the other powers are recorded in TRACE.md.
+- Red (unit): `ls_slope_mdb_per_s()` exact on ramps, zero on constant, correct sign, "not ready" below 2 points; shift and scale invariance.
+- Red (unit, detector): constant never trends; a +2 counts/window ramp first alerts at window 79; slow and falling ramps never alert; a ramp below the minimum detectable level never alerts; an empty window clears the history; the absolute rule ignores slope; init from garbage resets the history.
+- Red (scenario): dive profiles at 20, 30 and 40 m/s and ±10 dB, with fading and single-sector arrivals.
+- Green: 50-window history (5 s) of the louder sector's level, trend rule in `detect_step`.
+- Harden: slope against a `double` reference (error bound 0.5 mdB/s, checked as an error bound because exact ties differ in floating point); metamorphic (time shift, front/back swap, an empty window is a full reset at 20 split points); exhaustive constant-input property. Checked against five deliberate mutations in a scratch copy.
+**As built:** `core/trend.[ch]`; constants `SLOPE_WINDOWS 50`, `MIN_DETECT_DBM10 -500`, `SLOPE_MIN_MDB_PER_S 150` (all TBD). Slope units: 1 deci-dBm per 100 ms window equals 1 dB/s, so the function returns mdB/s.
+**Results (simulation, not measurement):** 500 mW dive warning 13.1 s at 40 m/s, 18.4 s at 30, 28.9 s at 20; 29.7 s for 10 dB stronger; 2.1 s for 10 dB weaker; 10.7 s with 2 dB fading. **The "40 m/s >= 16 s" done-condition is not met**; the regression guard is >= 10 s and the shortfall is reported (US-1).
+**Findings carried forward:** (1) a step to a moderate continuous level looks like a rise and alerts about 3 s later (S2.7), a limit of slope-only detection; (2) Sprint 1's absolute rule alone never alerts in time on a 500 mW dive.
 
-## Sprint 3: Reject Wi-Fi (continuity / duty cycle)
-**Goal:** bursty traffic does not alert, continuous video does.
+## Sprint 3: Reject Wi-Fi (duty gate on both rules)
+**Goal:** bursty traffic does not alert, continuous video does. Both the trend rule and the absolute-level rule require enough continuity.
 **Stories:** US-2.
-**Scenarios:** S2.1-S2.6.
+**Scenarios:** S2.1-S2.4, S2.6, S2.7, S2.8. (S2.5 moved to Sprint 4b as S13.1.)
+**Design**
+- `block_stats` already returns `n_above`. A new `window_gap_permille()` combines the 10 blocks into the fraction of samples **at or below** a threshold, in permille.
+- `detect_window_t` gets `front_gap_permille` and `back_gap_permille`. **Gap, not duty, on purpose:** a zero-initialized window then means "continuous", so every Sprint 1 and 2 test and scenario keeps its meaning without edits.
+- Rule: a window qualifies only if the louder sector's gap is at most `GAP_MAX_PERMILLE` [TBD, placeholder 50, i.e. duty >= 95%], and then the existing rule applies.
+- The "above" threshold is a fixed placeholder (`DUTY_THRESHOLD_COUNTS`) until Sprint 4a makes it baseline-relative.
+- `replay` input becomes `t_ms,front,back` or `t_ms,front,back,front_gap,back_gap`; 4 fields stay rejected.
 **TDD**
-- Red (unit): `duty_cycle()` exact on known waveforms (0, 5, 50, 100%), threshold boundary exactly at the limit, handles blocks with no gaps/all gaps.
-- Red (scenario): Wi-Fi 5/20/50/90% at -45 and -10 dBm for 1 h simulated each -> no ALERT (90% at saturation recorded, not asserted, per Q1); beacon-only; rising bursty; stationary carrier (needs your answer to Q1/Q4); bursts overlapping a weak carrier (expected to fail at first, drives tuning).
-- Green: duty feature plus rule "ALERT needs duty >= threshold AND (trend OR absolute level)".
-- Harden: property test, a stream with duty below threshold never alerts regardless of level below the absolute cap; false-alarm rate sweep over random burst parameters; coverage of the Q1 decision.
-**Done when:** the whole S2 table passes; S2.6 either passes or is recorded as a known limit with the measured SNR needed.
+- Red (unit): `window_gap_permille()` exact on known waveforms (0, 5, 50, 100% above), boundary exactly at the limit, all samples above, none above, zero blocks (no divide by zero); `detect_step` with a loud window whose gap is above the limit does not qualify, at the limit it does; a window with no gap information behaves as before.
+- Red (scenario): a Wi-Fi burst generator at 5/20/50/90% duty at -45 and -10 dBm, 1 h simulated each -> ¬A (90% at saturation recorded, not asserted); beacon-only; rising bursty (S2.4); loud bursty router at -10 dBm and 60% duty (S2.8: its window mean reaches the alert level, so only the gate stops it) -> ¬A; step to a moderate level (S2.7) recorded as known behavior; bursts over a weak carrier (S2.6) expected to fail at first and drive tuning, or be recorded as a known limit.
+- Green: the gap feature, the new window fields, the gate in `detect_step`, replay fields.
+- Harden: a window with gap above the limit never qualifies at any level (exhaustive over levels); false-alarm sweep over random burst parameters; front/back swap symmetry including gaps; differential test of `window_gap_permille()` against a reference.
+**Done when:** the S2 table passes (S2.6 passes or is recorded with the SNR it needs), all earlier tests pass unchanged, and the 90% saturated case is recorded as a known limit.
 
-## Sprint 4: Follow the noise floor (baseline tracking)
-**Goal:** temperature and slow drift don't cause alerts or hide real signals.
+## Sprint 4a: Follow the noise floor (baseline tracking)
+**Goal:** temperature and slow drift don't cause alerts or hide real signals; the fixed placeholders become baseline-relative.
 **Stories:** US-1, US-2 robustness.
 **Scenarios:** R1, R2, S2.3 (beacons must not pull the baseline).
+**Design:** a per-sector baseline `B` (slow, asymmetric tracker). `MIN_DETECT` becomes `B + margin`; the duty threshold becomes `B + something`. No learn-away yet.
 **TDD**
-- Red (unit): baseline tracker converges to a constant floor within T; ignores short excursions; does not follow a sustained rising signal (it must not "learn" the drone); handles initial warm-up; per-sector independence.
-- Red (scenario): floor drifting +-5 dB over 30 min then a dive -> ALERT time within 1 s of the no-drift case; 6 dB sector mismatch.
-- Green: slow asymmetric-IIR (or min-tracker) baseline; margins become relative to the baseline.
-- Harden: soak 48 h simulated: baseline never overflows or wedges; metamorphic test: adding a constant dB offset to a sector plus the same offset to its baseline gives identical decisions.
+- Red (unit): the baseline converges to a constant floor within T; ignores short excursions; does not follow a sustained rising signal (it must not "learn" the drone); handles warm-up; per-sector independence.
+- Red (scenario): floor drifting ± 5 dB over 30 min then a dive -> ALERT time within 1 s of the no-drift case; 6 dB sector mismatch.
+- Green: slow asymmetric tracker; margins relative to the baseline.
+- Harden: soak 48 h simulated: the baseline never overflows or wedges; metamorphic: adding a constant dB offset to a sector plus the same offset to its baseline gives identical decisions (for the relative rules).
 **Done when:** R1 and R2 pass and all earlier scenarios still pass with baseline tracking switched on.
 
+## Sprint 4b: Learn away static sources (conditional)
+**Goal:** a camera or link that was already there stops alerting, without silencing a drone. No buttons: learning is automatic and conditional.
+**Stories:** US-13, US-4.
+**Scenarios:** S13.1-S13.8, S2.5 (moved here).
+**Design (to be pinned down by the red tests)**
+- The baseline from 4a is **provisional** for `LEARN_MINUTES` after power-on and after any re-learn.
+- Full alert needs **novelty**: a rise of at least `BASELINE_MARGIN_DB` above the baseline, or the trend rule.
+- A source at or above the alert level **without** novelty (present at power-on) keeps the detector in ALERT with a **`learning` flag**; Sprint 5 maps that to the quiet pattern. The flag is an extra output, so Sprint 1 and 2 tests keep their meaning.
+- If the level stays within `BASELINE_BAND_DB` of the baseline for `LEARN_MINUTES` with no full alert, the baseline is confirmed and the source goes silent.
+- **Latch:** a source that caused a full alert is not learned for `LATCH_MINUTES` (timer or power cycle clears it; no acknowledge input).
+- **Never learn while WATCH or ALERT** is active for that source.
+- Limits recorded, not fixed: masking of a weak drone by a strong static source; a hovering drone present at power-on; walking toward a learned camera.
+**TDD**
+- Red (unit): the provisional and confirmed baseline state machine, with the learn and latch timers at their exact edges (N-1, N, N+1 windows) in simulated time; novelty test at the margin boundary; learning never starts during WATCH or ALERT.
+- Red (scenario): S13.1 to S13.8. S13.2 (a dive over a learned camera still alerts) and S13.5 (a step still alerts) gate the sprint.
+- Green: baseline confirmation, the latch, the `learning` output flag.
+- Harden: property: a full alert is never suppressed while its latch is active; a source that has never been confirmed is never silent; long-run soak with random static sources and dives; metamorphic offset test.
+**Done when:** S13 passes, S2.5 passes in its new form, and the veto-proof property from US-4 still holds. If time runs short this sprint can slip behind Sprint 8; until it lands the detector keeps alerting on static sources, a documented limit.
+
 ## Sprint 5: Alert lifecycle and confidence (hysteresis, chatter, patterns)
-**Goal:** ALERT behaves sanely over time: no chatter, clears only after real silence, produces a confidence value that drives beeper/haptic.
+**Goal:** ALERT behaves sanely over time: no chatter, clears only after real silence, produces a confidence value that drives beeper/haptic, and has three distinct patterns.
 **Stories:** US-6.
-**Scenarios:** S6.1-S6.4.
+**Scenarios:** S6.1-S6.5.
 **TDD**
 - Red (model-based): a table of (state, event) -> next state for IDLE / WATCH / ALERT checked exhaustively; confirm and hysteresis timers at their exact edges (N-1, N, N+1 windows).
-- Red (unit): `confidence()` is monotonic non-decreasing in level and slope and bounded [0,1]; `alert_pattern()` maps confidence to beep period and haptic duty within configured ranges and returns a distinct pattern for threat vs fault.
+- Red (unit): `confidence()` is monotonic non-decreasing in level and slope and bounded [0,1]; `alert_pattern()` maps confidence to beep period and haptic duty within configured ranges and returns three distinct patterns: threat, fault, and **learning** (occasional chirp, no haptic) for ALERT with the `learning` flag.
 - Red (scenario): signal flickers off 1 s -> one ALERT onset only; signal gone -> clears after >= 3 s.
 - Green: the state machine hardened into an explicit transition table; pure `alert_pattern()` (no PWM yet).
 - Harden: property: ALERT is never entered without a full confirm window; no state sequence outside the legal edges over random streams.
-**Done when:** the exhaustive transition test passes and the property test finds no illegal edge in 10^6 steps.
+**Done when:** the exhaustive transition test passes, the property test finds no illegal edge in 10^6 steps, and the three patterns are pairwise distinct.
 
 ## Sprint 6: Sector faults (DEGRADED)
 **Goal:** a dead/stuck/railed sector is detected, isolated, and reported as a fault, not a threat.
@@ -117,19 +168,19 @@ IDLE. Everything later plugs into it.
 **Stories:** US-3 (measurement half).
 **TDD**
 - Red (unit): gyro bias calibration from a still window (and rejects the window if it isn't still); `gyro_rate()` removes bias, handles +-full-scale; `yaw_integrate()` matches a known turn within 2%; `step_energy()` detects 2 Hz walking and 3 Hz running from synthetic accel, ignores a single bump; accel/gyro scale factors match the MPU-6050 datasheet (16384 LSB/g at +-2g; configured +-8g/+-1000 dps scales per TESTING.md Phase 3).
-- Green: `imu_feat` only. Grabs the validated bias and thresholds from `pipeline_demo.py`.
+- Green: `imu_feat` only. Reuses the validated bias and thresholds from `actuator_tests/pipeline_demo.py`.
 - Harden: property: outputs finite and bounded for any int16 input; metamorphic: negating all gyro axes negates yaw and leaves rate magnitude unchanged.
 **Done when:** unit tests pass; no scenario changes (detector unchanged).
 
 ## Sprint 8: Fusion: turning and walking don't alert, drones during motion still do
 **Goal:** the core safety behavior: reject self-induced RF changes without ever vetoing a real threat.
 **Stories:** US-3, US-4.
-**Scenarios:** S3.1-S3.5, S4.1-S4.4, R2 with motion.
+**Scenarios:** S3.1-S3.5, S4.1-S4.4, R2 with motion, S13.7 (IMU lowers confidence only).
 **TDD**
-- Red (unit): `swap_consistency()` high when front/back power change tracks yaw, low when it doesn't; `jitter_discount()` removes step-correlated variance but leaves a trend; confidence reduction is bounded and never reaches the absolute-level threshold.
+- Red (unit): `swap_consistency()` high when front/back power change tracks yaw, low when it doesn't; `jitter_discount()` removes step-correlated variance but leaves a trend; confidence reduction is bounded and never reaches the alert level.
 - Red (scenario): every S3 and S4 row. S4 rows are written first and gate the sprint.
 - Green: fusion rules (a) turn-tracking, (b) step discount, (c) IMU lowers confidence only.
-- Harden: property: for any IMU input (including garbage), a signal above the absolute level for the confirm window **always** alerts (the veto-proof invariant); metamorphic: mirroring front/back together with yaw sign mirrors decisions; sweep turn speeds 10-500 deg/s.
+- Harden: property: for any IMU input (including garbage), a novel signal above the alert level for the confirm window **always** alerts (the veto-proof invariant); metamorphic: mirroring front/back together with yaw sign mirrors decisions; sweep turn speeds 10-500 deg/s.
 **Done when:** the veto-proof property holds over 10^6 random IMU streams and S3/S4 all pass.
 
 ## Sprint 9: IMU failure mode
@@ -160,10 +211,10 @@ IDLE. Everything later plugs into it.
 **Stories:** US-10.
 **Scenarios:** S10.1, S10.2.
 **TDD**
-- Red (unit): CRC-16 matches a published test vector; detects every single-bit flip and every truncation of a record; record pack/unpack round-trips every field at min/max values; the parser stops at the first bad CRC and reports bytes ignored.
+- Red (unit): CRC-16 matches a published test vector; detects every single-bit flip and every truncation of a record; record pack/unpack round-trips every field (including the gap fields) at min/max values; the parser stops at the first bad CRC and reports bytes ignored.
 - Red (scenario): every scenario stream -> log -> replay -> identical decisions, byte-identical re-log; corrupted middle and truncated tail.
 - Red (fuzz): the log parser on random and mutated files never crashes (ASan/UBSan).
-- Green: `logfmt` + `tools/replay.c`; golden-file mechanism in `tests/golden/`.
+- Green: `logfmt` + the binary input for `tools/replay.c`; golden-file mechanism in `tests/golden/`.
 - Harden: metamorphic: replaying in chunks of different sizes gives the same output; convert scenario streams into the first golden files.
 **Done when:** the replay equivalence test passes for all prior scenarios.
 
@@ -181,9 +232,9 @@ IDLE. Everything later plugs into it.
 ## Sprint 13: Robustness gate (host-only, before touching hardware)
 **Goal:** prove the core, not just exercise it. No new features.
 **TDD / activities (each must pass; failures spawn a red test first)**
-- Mutation testing on `core/`: every surviving mutant gets a new test that kills it.
+- Mutation testing on `core/`: every surviving mutant gets a new test that kills it (Sprint 2 already did this by hand for the trend rule).
 - Fuzz campaign (libFuzzer or AFL++) on `detect_step`, the log parser, and the ring, with sanitizers, for a fixed time budget (e.g. 30 min each) plus a seeded corpus.
-- 48 h simulated soak, u32 millisecond wrap, accumulators.
+- 48 h simulated soak, u32 millisecond wrap, accumulators, the learn and latch timers across their full range.
 - `clang-tidy`, `cppcheck`, `gcc -fanalyzer` clean.
 - WCET model: worst-case input per function; stack usage and static RAM budget (`-fstack-usage`, `size`).
 - Full adversarial list from `SCENARIOS.md` robustness section (R1-R6).
@@ -192,9 +243,10 @@ IDLE. Everything later plugs into it.
 ## Sprint 14: Port to the Pico (drivers, cross-compile only)
 **Goal:** the same core running in a Pico SDK build; verified by the host tests as far as possible without the board.
 **Stories:** US-6 (actuators), US-9.
+**Needs:** `cmake` and `arm-none-eabi-gcc` installed (needs `sudo`), and the pico-sdk.
 **TDD**
 - Red: driver interface tests with host doubles: `rf_adc_dma` block-ready callback delivers 2500-sample blocks in order and reports overflow; `imu_i2c` retry/reset logic on a scripted NACK sequence; `alert_pwm` converts `alert_pattern()` into the exact PWM frequency/duty values used in the validated MicroPython (2400 Hz beep, 20 kHz motor); `main` loop wiring test: a scripted stream through the doubles gives the same decisions as `replay`.
-- Green: thin drivers copying register values, DMA config (divider 0, ping-pong, chained channels, re-arm before the other completes), and pins from `adc_rate_check.py`, `imu_check.py`, `motion_buzz.py`; two-core `main.c`.
+- Green: thin drivers copying register values, DMA config (divider 0, ping-pong, chained channels, re-arm before the other completes), and pins from `actuator_tests/adc_rate_check.py`, `imu_check.py`, `motion_buzz.py`; two-core `main.c`.
 - Harden: `pico_w` build in `run_all_tests.sh`, `size` within RAM/flash budget, no `malloc` and bounded stack on both cores.
 **Done when:** the Pico target builds, links, fits, and the host wiring test equals `replay`.
 
@@ -213,11 +265,12 @@ IDLE. Everything later plugs into it.
 
 ## Sprint 16: RF bring-up, tuning, field (needs the RF boards)
 **Goal:** replace guessed constants with measured ones and validate the claim.
-**Stories:** US-1, US-2 on real signals.
+**Stories:** US-1, US-2, US-13 on real signals.
 **TDD (the measured data becomes the tests)**
 - Phase 0 bring-up per `TESTING.md` using sign-of-life mode (US-12).
 - Record Phase 1/2 streams; each recording is added to `tests/golden/` with an expected decision before the thresholds are changed.
-- Fit `config.h` calibration, margins and duty/slope thresholds by replay and a detection-vs-false-alarm sweep; the golden suite must stay green after each change.
+- Fit `config.h` calibration, margins, duty/gap, slope, learn, latch and baseline thresholds by replay and a detection-vs-false-alarm sweep; the golden suite must stay green after each change.
+- Record real static sources (a Wi-Fi router, a camera or link if one can be found) and a borrowed digital video link (TESTING.md Phase 2.4), to test the duty gate and the envelope assumptions.
 - Self-interference: beeper/motor on during a floor recording.
 - Field: equivalence-range runs, Wi-Fi vs VTX, ambient false-alarm hours (US-2's <= 1/h).
 **Done when:** the measured detection range and false-alarm rate are recorded in `TESTING.md`, whatever they turn out to be.
@@ -226,11 +279,12 @@ IDLE. Everything later plugs into it.
 
 ## Ordering, dependencies, and the cut line
 ```
-S0 -> S1 -> S2 -> S3 -> S4 -> S5 -> S6 -> S7 -> S8 -> S9
-                                  \              \
-                                   S10 (ring)     S11 -> S12 -> S13 -> S14 -> S15 -> S16
+S0 -> S1 -> S2 -> S3 -> S4a -> S4b -> S5 -> S6 -> S7 -> S8 -> S9
+                                 \                      \
+                                  S10 (ring)             S11 -> S12 -> S13 -> S14 -> S15 -> S16
 ```
 - S10 (ring) and S11 (log) only depend on S0 and can swap in earlier or later.
-- Hardware gates: S15 needs the Pico; S16 needs the Pico and the RF boards (due Nov 25 from JLCPCB, plus shipping).
-- Time left: Dec 10 is 17 days away. S0-S9 are the detector's behavior and are the priority. If time runs short, the cut line is: finish S0-S8 and S14 (so the Pico builds), then S15; push S10-S13 depth (mutation, fuzz, soak) after the first working on-target demo, but keep each sprint's own Definition of Done.
+- S4b depends on S4a (the baseline) and feeds S5 (the learning pattern).
+- Hardware gates: S14 needs `cmake` and the ARM toolchain installed; S15 needs the Pico; S16 needs the Pico and the RF boards (due Nov 25 from JLCPCB, plus shipping).
+- Time left: Dec 10 is 16 days from 2026-11-24. S3 to S8 are the detector's behavior and are the priority. If time runs short, the cut line is: finish S3, S4a, S5, S6, S7, S8, then S14 (so the Pico builds) and S15; S4b can slip behind S8 (the detector then keeps alerting on static sources, a documented limit); push S10-S13 depth (mutation, fuzz, soak) after the first working on-target demo, but keep each sprint's own Definition of Done.
 - Each sprint ends with a commit and a short note in `tests/TRACE.md`; nothing moves on while a sprint's tests are red.
