@@ -3,3 +3,4 @@
 ~*.lck
 .history/
 *.bak
+firmware/pico/build/
