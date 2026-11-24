@@ -21,7 +21,7 @@ core_rules() { ! grep -nE '\b(malloc|calloc|realloc|free)[[:space:]]*\(|#include
 run "core rules (no heap, no pico includes)" core_rules
 run "harness self-test" tests/selftest/run_selftest.sh "$build"
 
-for t in "$build"/test_*
+for t in "$build"/test_* "$build"/scenario_*
 do
     [ -x "$t" ] && run "$(basename "$t")" "$t"
 done

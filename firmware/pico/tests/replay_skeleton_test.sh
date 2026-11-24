@@ -17,6 +17,12 @@ expect_output() {
     [ "$out" = "$3" ] || note "$1: printed '$out', expected '$3'"
 }
 
+# stream <count> <front> <back>: prints <count> lines t_ms,front,back, 100 ms apart
+stream() {
+    local i
+    for ((i = 0; i < $1; i++)); do printf '%d,%d,%d\n' $((i * 100)) "$2" "$3"; done
+}
+
 expect_reject "negative first field"    '-5,1,2'
 expect_reject "negative second field"   '1,-2,3'
 expect_reject "negative third field"    '1,2,-3'
@@ -35,7 +41,8 @@ expect_reject "hex"                     '0x10,2,3'
 
 expect_output "zeros"                   '0,0,0\n'               '0,IDLE'
 expect_output "max u32 timestamp"       '4294967295,1,2\n'      '4294967295,IDLE'
-expect_output "ADC range values"        '10,0,4095\n'           '10,IDLE'
+# Sprint 1: a loud window is now WATCH, not IDLE
+expect_output "ADC range values"        '10,0,4095\n'           '10,WATCH'
 expect_output "leading zeros"           '007,1,2\n'             '7,IDLE'
 expect_output "windows out of order"    '500,1,2\n100,1,2\n'    $'500,IDLE\n100,IDLE'
 expect_output "same timestamp twice"    '5,1,2\n5,1,2\n'        $'5,IDLE\n5,IDLE'
@@ -57,5 +64,24 @@ long=$(head -c 400 /dev/zero | tr '\0' '0')
 out=$(printf '5,1,%s\n' "$long" | "$replay" 2>/dev/null); code=$?
 [ "$code" -ne 0 ] || note "over-long line exited 0"
 [ -z "$out" ] || note "over-long line was partly processed: '$out'"
+
+# Sprint 1: end to end through the detector
+# 30 loud windows: the 29th is WATCH, the 30th is ALERT
+out=$(stream 30 1714 1714 | "$replay" 2>&1)
+[ "$(printf '%s\n' "$out" | sed -n '29p')" = "2800,WATCH" ] || note "window 29 should be WATCH"
+[ "$(printf '%s\n' "$out" | sed -n '30p')" = "2900,ALERT" ] || note "window 30 should be ALERT"
+
+# the back sector alone is enough
+out=$(stream 1 856 1714 | "$replay" 2>&1)
+[ "$out" = "0,WATCH" ] || note "back sector alone: '$out'"
+
+# a quiet window after a loud one drops back to IDLE
+out=$(printf '0,1714,1714\n100,856,856\n' | "$replay" 2>&1)
+[ "$out" = $'0,WATCH\n100,IDLE' ] || note "loud then quiet: '$out'"
+
+# values above 4095 are accepted (the detector clamps them), but a mean must fit 16 bits
+expect_output "above 12-bit range"      '0,65535,0\n'           '0,WATCH'
+expect_reject "front too large"         '0,65536,0'
+expect_reject "back too large"          '0,0,70000'
 
 exit $rc

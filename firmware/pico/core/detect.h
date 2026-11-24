@@ -13,10 +13,13 @@ typedef enum{
 typedef struct{
     uint32_t t_ms;
     uint32_t n_blocks;
+    uint16_t front_mean; // window mean, ADC counts, front sector
+    uint16_t back_mean; // window mean, ADC counts, back sector
 } detect_window_t;
 
 typedef struct{
     detect_state_t state;
+    uint32_t qualifying;
 } detect_t;
 
 void detect_init(detect_t *detect);
