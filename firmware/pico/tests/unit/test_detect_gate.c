@@ -20,6 +20,16 @@ static detect_state_t feed_n(detect_t *detect, uint32_t n_windows, uint16_t fron
     return state;
 }
 
+// 1 s of idle floor so the baseline is the floor, then an empty window to clear the history
+static void prime(detect_t *detect){
+    detect_window_t quiet = { .n_blocks = WINDOW_BLOCKS, .front_mean = 856, .back_mean = 856 };
+    for(int i = 0; i < BASELINE_WARMUP_WINDOWS; i++){
+        detect_step(detect, &quiet);
+    }
+    detect_window_t empty = { .n_blocks = 0 };
+    detect_step(detect, &empty);
+}
+
 static void test_continuous_loud_still_alerts(void){
     detect_t detect;
     detect_init(&detect);
@@ -113,6 +123,7 @@ static void test_empty_window_ignores_the_gap(void){
 static void test_history_keeps_updating_while_gated(void){
     detect_t detect;
     detect_init(&detect);
+    prime(&detect);
     uint32_t window = 0;
 
     for(; window < SLOPE_WINDOWS; window++){

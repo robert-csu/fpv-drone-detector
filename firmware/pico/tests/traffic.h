@@ -43,14 +43,14 @@ static inline void fill_block(uint16_t *buf, traffic_t *traffic, unsigned duty_p
 }
 
 // one 100 ms window of traffic on the front sector, the back sector idle
-static inline detect_window_t traffic_window(traffic_t *traffic, unsigned duty_permille, uint32_t fixed_on, uint16_t on_counts, uint16_t base_counts, uint32_t t_ms){
+static inline detect_window_t traffic_window(traffic_t *traffic, unsigned duty_permille, uint32_t fixed_on, uint16_t on_counts, uint16_t base_counts, uint16_t threshold, uint32_t t_ms){
     static uint16_t buf[BLOCK_SAMPLES];
     block_stats_t stats[WINDOW_BLOCKS];
     uint16_t means[WINDOW_BLOCKS];
 
     for(size_t b = 0; b < WINDOW_BLOCKS; b++){
         fill_block(buf, traffic, duty_permille, fixed_on, on_counts, base_counts);
-        block_stats(buf, BLOCK_SAMPLES, DUTY_THRESHOLD_COUNTS, &stats[b]);
+        block_stats(buf, BLOCK_SAMPLES, threshold, &stats[b]);
         means[b] = stats[b].mean;
     }
     detect_window_t window = { .t_ms = t_ms, .n_blocks = WINDOW_BLOCKS, .front_mean = window_mean(means, WINDOW_BLOCKS), .back_mean = FLOOR_COUNTS, .front_gap_permille = window_gap_permille(stats, WINDOW_BLOCKS, BLOCK_SAMPLES), .back_gap_permille = 1000 };

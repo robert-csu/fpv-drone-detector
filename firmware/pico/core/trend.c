@@ -25,17 +25,9 @@ int ls_slope_mdb_per_s(const int16_t *data, size_t n, int32_t *out) {
     }
 
     int64_t denom = cnt * sum_x2 - sum_x * sum_x;
-    if (denom == 0) {
-        return 0;
-    }
-
     int64_t num = cnt * sum_xy - sum_x * sum_y;
     int64_t scaled = 1000 * num;
     int64_t slope = (scaled + (scaled >= 0 ? denom / 2 : -denom / 2)) / denom;
-
-    if (slope > INT32_MAX || slope < INT32_MIN) {
-        return 0;
-    }
 
     *out = (int32_t)slope;
     return 1;
