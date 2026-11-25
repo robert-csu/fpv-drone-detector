@@ -19,7 +19,14 @@ detect_state_t detect_step(detect_t *detect, const detect_window_t *window){
         detect->history_n = 0;
     }
     else{
-        uint16_t loud = window->front_mean > window->back_mean ? window->front_mean : window->back_mean;
+        int front_louder = window->front_mean > window->back_mean;
+        uint16_t loud = front_louder ? window->front_mean : window->back_mean;
+        uint16_t gap = front_louder ? window->front_gap_permille : window->back_gap_permille;
+
+        if(window->front_mean == window->back_mean && window->front_gap_permille < window->back_gap_permille){
+            gap = window->front_gap_permille; // a tie: use the more continuous sector, so front/back order does not matter
+        }
+
         int32_t level = adc_to_dbm10(loud);
 
         if(detect->history_n == SLOPE_WINDOWS){
@@ -36,7 +43,8 @@ detect_state_t detect_step(detect_t *detect, const detect_window_t *window){
             rising = ls_slope_mdb_per_s(detect->history, SLOPE_WINDOWS, &slope) && slope >= SLOPE_MIN_MDB_PER_S;
         }
 
-        qualifies = level >= ALERT_LEVEL_DBM10 || (level >= MIN_DETECT_DBM10 && rising);
+        int continuous = gap <= GAP_MAX_PERMILLE;
+        qualifies = continuous && (level >= ALERT_LEVEL_DBM10 || (level >= MIN_DETECT_DBM10 && rising));
     }
 
     if(qualifies){

@@ -14,8 +14,8 @@ IDs (S1.1, R1, ...): `tests/scenarios/SCENARIOS.md`.
 | 0 Walking skeleton | **done** | host build is a `Makefile`; the `pico_w` CMake target moved to Sprint 14 (cmake and the ARM toolchain are not installed); break-and-restore check skipped by choice |
 | 1 Strong continuous signal | **done**, committed | open: coverage not measured, `tests/TRACE.md` not written |
 | 2 Rising trend | **done** | the 16 s target is not met in simulation (13.1 s at 40 m/s); see Sprint 2 |
-| 3 Reject Wi-Fi (duty gate) | next | |
-| 4a Baseline tracking | to do | |
+| 3 Reject Wi-Fi (duty gate) | **done** | the gate stops 60% and 90% duty at -10 dBm and rising bursty traffic; the real limit is above 95% duty; see Sprint 3 |
+| 4a Baseline tracking | next | |
 | 4b Learn away static sources | to do | |
 | 5 to 16 | to do | |
 
@@ -92,7 +92,7 @@ IDLE. Everything later plugs into it.
 **Results (simulation, not measurement):** 500 mW dive warning 13.1 s at 40 m/s, 18.4 s at 30, 28.9 s at 20; 29.7 s for 10 dB stronger; 2.1 s for 10 dB weaker; 10.7 s with 2 dB fading. **The "40 m/s >= 16 s" done-condition is not met**; the regression guard is >= 10 s and the shortfall is reported (US-1).
 **Findings carried forward:** (1) a step to a moderate continuous level looks like a rise and alerts about 3 s later (S2.7), a limit of slope-only detection; (2) Sprint 1's absolute rule alone never alerts in time on a 500 mW dive.
 
-## Sprint 3: Reject Wi-Fi (duty gate on both rules)
+## Sprint 3: Reject Wi-Fi (duty gate on both rules) — DONE
 **Goal:** bursty traffic does not alert, continuous video does. Both the trend rule and the absolute-level rule require enough continuity.
 **Stories:** US-2.
 **Scenarios:** S2.1-S2.4, S2.6, S2.7, S2.8. (S2.5 moved to Sprint 4b as S13.1.)
@@ -104,10 +104,24 @@ IDLE. Everything later plugs into it.
 - `replay` input becomes `t_ms,front,back` or `t_ms,front,back,front_gap,back_gap`; 4 fields stay rejected.
 **TDD**
 - Red (unit): `window_gap_permille()` exact on known waveforms (0, 5, 50, 100% above), boundary exactly at the limit, all samples above, none above, zero blocks (no divide by zero); `detect_step` with a loud window whose gap is above the limit does not qualify, at the limit it does; a window with no gap information behaves as before.
-- Red (scenario): a Wi-Fi burst generator at 5/20/50/90% duty at -45 and -10 dBm, 1 h simulated each -> ¬A (90% at saturation recorded, not asserted); beacon-only; rising bursty (S2.4); loud bursty router at -10 dBm and 60% duty (S2.8: its window mean reaches the alert level, so only the gate stops it) -> ¬A; step to a moderate level (S2.7) recorded as known behavior; bursts over a weak carrier (S2.6) expected to fail at first and drive tuning, or be recorded as a known limit.
+- Red (scenario): a Wi-Fi burst generator at 5/20/50/90% duty at -45 and -10 dBm, 5 simulated minutes each (1 h each would be about 7 billion samples, too slow with sanitizers) -> ¬A; beacon-only; rising bursty (S2.4); loud bursty router at -10 dBm and 60% duty (S2.8: its window mean reaches the alert level, so only the gate stops it) -> ¬A; step to a moderate level (S2.7) recorded as known behavior; bursts over a weak carrier (S2.6) expected to fail at first and drive tuning, or be recorded as a known limit.
 - Green: the gap feature, the new window fields, the gate in `detect_step`, replay fields.
 - Harden: a window with gap above the limit never qualifies at any level (exhaustive over levels); false-alarm sweep over random burst parameters; front/back swap symmetry including gaps; differential test of `window_gap_permille()` against a reference.
-**Done when:** the S2 table passes (S2.6 passes or is recorded with the SNR it needs), all earlier tests pass unchanged, and the 90% saturated case is recorded as a known limit.
+**Done when:** the S2 table passes (S2.6 passes or is recorded with the SNR it needs), all earlier tests pass unchanged, and the real limit of the gate is recorded.
+**As built:** `window_gap_permille()` in `core/features.[ch]`; `front_gap_permille` and `back_gap_permille` in `detect_window_t`; `GAP_MAX_PERMILLE 50` and `DUTY_THRESHOLD_COUNTS 900` (both TBD) in `config.h`; the gate in `detect_step`; `replay` takes `t_ms,front,back` or five fields. Tests: `test_window_gap.c`, `test_detect_gate.c`, `test_detect_gate_property.c` (exhaustive over all 4096 levels), `scenario_wifi.c`, `scenario_wifi_sweep.c`, a shared `tests/traffic.h` generator, the extended `test_detect_meta.c`, and 18 new `replay` checks (8 outputs, 6 rejections, 4 stream checks). Every earlier test passed unchanged.
+**Results (simulation, not measurement; each case also runs a control detector with the gate off):**
+
+| Traffic | Without the gate | With the gate |
+|---|---|---|
+| 60% and 90% duty at -10 dBm (S2.8, S2.2) | ALERT | never |
+| rising bursty traffic, -45 to -25 dBm (S2.4) | ALERT | never |
+| 5, 20, 50% duty; 90% at -45 dBm; beacons | never | never |
+| 97% duty at -10 dBm (the limit) | ALERT | **ALERT** |
+| Wi-Fi bursts over a 500 mW dive (S2.6) | detected, about 14.9 s of warning | the same |
+| random sweep, 100 cases (5-90% duty, -60 to 0 dBm) | 16 cases alert | 0 alert |
+
+**Findings:** (1) a block mean averages bursts with gaps, so a bursty source's level is diluted; the gate only does real work at high duty or on rising traffic, which is why S2.8 uses 60% duty. (2) The real limit is above 95% duty: 97% passes the gate. The 90% saturated case is stopped, so it is not a known limit as first planned. (3) The step to a moderate continuous level (S2.7) still alerts, at window 90 for a step at 61: it is continuous, so the gate cannot help. (4) The swap-symmetry test found a real asymmetry: with equal means and different gaps the detector used the back sector's gap, so swapping the sectors changed the result. Fixed: on a tie it uses the more continuous (smaller) gap, which errs towards alerting. (5) Mutation checks in a scratch copy caught four deliberate breaks (gate bypassed, `<` for `<=`, wrong sector's gap, tie-break removed); the tie-break one is caught only by the metamorphic test.
+**Risk carried forward:** a real drone link bursty enough to exceed the 5% gap is missed by the gate; it needs a borrowed digital-link recording (TESTING.md Phase 2.4), Sprint 16.
 
 ## Sprint 4a: Follow the noise floor (baseline tracking)
 **Goal:** temperature and slow drift don't cause alerts or hide real signals; the fixed placeholders become baseline-relative.

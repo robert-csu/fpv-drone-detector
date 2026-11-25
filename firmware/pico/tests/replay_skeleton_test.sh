@@ -23,6 +23,12 @@ stream() {
     for ((i = 0; i < $1; i++)); do printf '%d,%d,%d\n' $((i * 100)) "$2" "$3"; done
 }
 
+# stream_gap <count> <front> <back> <front_gap> <back_gap>: like stream, with the two gap fields
+stream_gap() {
+    local i
+    for ((i = 0; i < $1; i++)); do printf '%d,%d,%d,%d,%d\n' $((i * 100)) "$2" "$3" "$4" "$5"; done
+}
+
 expect_reject "negative first field"    '-5,1,2'
 expect_reject "negative second field"   '1,-2,3'
 expect_reject "negative third field"    '1,2,-3'
@@ -83,5 +89,36 @@ out=$(printf '0,1714,1714\n100,856,856\n' | "$replay" 2>&1)
 expect_output "above 12-bit range"      '0,65535,0\n'           '0,WATCH'
 expect_reject "front too large"         '0,65536,0'
 expect_reject "back too large"          '0,0,70000'
+
+expect_output "explicit zero gap"         '0,1714,1714,0,0\n'        '0,WATCH'
+expect_output "gap at the limit"          '0,1714,1714,50,50\n'      '0,WATCH'
+expect_output "gap above the limit"       '0,1714,1714,51,51\n'      '0,IDLE'
+expect_output "all gap"                   '0,1714,1714,1000,1000\n'  '0,IDLE'
+expect_output "front louder and bursty"   '0,1714,900,500,0\n'       '0,IDLE'
+expect_output "back louder and bursty"    '0,900,1714,0,500\n'       '0,IDLE'
+expect_output "quiet sector bursty"       '0,1714,900,0,900\n'       '0,WATCH'
+expect_output "mixed 3 and 5 fields"      '0,1714,1714\n100,1714,1714,100,100\n'  $'0,WATCH\n100,IDLE'
+expect_reject "six fields"                '0,1,2,3,4,5'
+expect_reject "trailing comma"            '0,1,2,3,4,'
+expect_reject "empty gap fields"          '0,1,2,,'
+expect_reject "negative gap"              '0,1,2,-1,0'
+expect_reject "front gap too large"       '0,1,2,1001,0'
+expect_reject "back gap too large"        '0,1,2,0,1001'
+
+# 30 loud windows: continuous alerts at the 30th, bursty never does
+out=$(stream_gap 30 1714 1714 0 0 | "$replay" 2>&1)
+[ "$(printf '%s\n' "$out" | sed -n '30p')" = "2900,ALERT" ] || note "continuous 5-field stream should ALERT at window 30"
+out=$(stream_gap 30 1714 1714 51 51 | "$replay" 2>&1)
+[ "$(printf '%s\n' "$out" | grep -c ALERT)" -eq 0 ] || note "bursty stream must never ALERT"
+
+# the trend rule is gated too: the same rising ramp, bursty versus continuous
+ramp() {
+    local i
+    for ((i = 0; i < 150; i++)); do printf '%d,%d,%d,%d,%d\n' $((i * 100)) $((1000 + 2 * i)) $((1000 + 2 * i)) "$1" "$1"; done
+}
+out=$(ramp 100 | "$replay" 2>&1)
+[ "$(printf '%s\n' "$out" | grep -c ALERT)" -eq 0 ] || note "bursty ramp must never ALERT"
+out=$(ramp 0 | "$replay" 2>&1)
+[ "$(printf '%s\n' "$out" | tail -1)" = "14900,ALERT" ] || note "continuous ramp should be ALERT at the end"
 
 exit $rc

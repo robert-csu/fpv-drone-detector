@@ -6,17 +6,21 @@
 #define N 20000
 
 static uint16_t front[N], back[N];
+static uint16_t front_gap[N], back_gap[N];
 static uint32_t blocks[N];
 static detect_state_t out_a[N], out_b[N];
 
 static void make_stream(void){
     uint32_t phase_left = 0, mode = 0, ramp_counts = 0, ramp_step = 0;
+    uint16_t phase_front_gap = 0, phase_back_gap = 0;
     for (uint32_t i = 0; i < N; i++) {
         if(phase_left == 0){
             mode = rng() % 4;
             phase_left = 20 + rng() % 100;
             ramp_counts = 900 + rng() % 150;
             ramp_step = 1 + rng() % 3;
+            phase_front_gap = (rng() % 3 == 0) ? (uint16_t)(60 + rng() % 941) : 0;
+            phase_back_gap = (rng() % 3 == 0) ? (uint16_t)(60 + rng() % 941) : 0;
         }
         phase_left--;
         if(mode == 3){
@@ -36,15 +40,20 @@ static void make_stream(void){
             front[i] = (uint16_t)rng();
             back[i] = (uint16_t)rng();
         }
-        blocks[i] = (rng() % 8 == 0) ? 0 : WINDOW_BLOCKS;
+        blocks[i] = (rng() % 40 == 0) ? 0 : WINDOW_BLOCKS; // an empty window now and then
+        front_gap[i] = phase_front_gap;
+        back_gap[i] = phase_back_gap;
+        if(rng() % 50 == 0){ // now and then both sectors read exactly the same
+            back[i] = front[i];
+        }
     }
 }
 
-static void run(detect_state_t *out, const uint16_t *front_ptr, const uint16_t *back_ptr, uint32_t t_offset){
+static void run(detect_state_t *out, const uint16_t *front_ptr, const uint16_t *back_ptr, const uint16_t *front_gap_ptr, const uint16_t *back_gap_ptr, uint32_t t_offset){
     detect_t detect;
     detect_init(&detect);
     for (uint32_t i = 0; i < N; i++) {
-        detect_window_t window = { .t_ms = i * 100u + t_offset, .n_blocks = blocks[i], .front_mean = front_ptr[i], .back_mean = back_ptr[i]};
+        detect_window_t window = { .t_ms = i * 100u + t_offset, .n_blocks = blocks[i], .front_mean = front_ptr[i], .back_mean = back_ptr[i], .front_gap_permille = front_gap_ptr[i], .back_gap_permille = back_gap_ptr[i]};
         out[i] = detect_step(&detect, &window);
     }
 }
@@ -63,19 +72,19 @@ int main(void){
     make_stream();
 
     // test with normal buffers
-    run(out_a, front, back, 0);
+    run(out_a, front, back, front_gap, back_gap, 0);
     CHECK(count_state(out_a, DETECT_IDLE) > 100);
     CHECK(count_state(out_a, DETECT_WATCH) > 100);
     CHECK(count_state(out_a, DETECT_ALERT) > 100);
 
     // wrap of the 32-bit timestamp
-    run(out_b, front, back, 0xFFFF0000u);
+    run(out_b, front, back, front_gap, back_gap, 0xFFFF0000u);
     for (uint32_t i = 0; i < N; i++){
         CHECK_EQ_INT(out_b[i], out_a[i]);
     }
 
     // test with swapped front and back buffers
-    run(out_b, back, front, 0);
+    run(out_b, back, front, back_gap, front_gap, 0);
     for (uint32_t i = 0; i < N; i++){
         CHECK_EQ_INT(out_b[i], out_a[i]);
     }

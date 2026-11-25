@@ -23,7 +23,10 @@ Legend: **A** = reaches ALERT, **¬A** = never reaches ALERT, **D** = DEGRADED.
 | `scenario_signal_appears.c` | extra: 2 s of floor, then a loud signal; first ALERT at window 50, so the confirm window starts when the signal does |
 | `scenario_dive.c` | S1.2, S1.3 (as ±10 dB cases, not literal mW), S1.4, S1.5, far-below-floor variant of S1.6; prints the warning times |
 | `tests/unit/test_detect_trend.c` | S1.1 in part: a +2 counts/window ramp, not the full -55 to -15 dBm over 20 s |
-| `tests/unit/test_detect_meta.c`, `test_detect_constant.c` | metamorphic and exhaustive properties of the Sprint 1 and 2 rules |
+| `tests/unit/test_detect_meta.c`, `test_detect_constant.c` | metamorphic and exhaustive properties of the Sprint 1 and 2 rules; the meta test also covers gaps and ties |
+| `scenario_wifi.c` | S2.1, S2.2, S2.3, S2.4, S2.6, S2.7, S2.8 at the sample level, each with a no-gate control; 5 simulated minutes per case |
+| `scenario_wifi_sweep.c` | a 100-case random false-alarm sweep through the gate |
+| `tests/unit/test_detect_gate.c`, `test_detect_gate_property.c` | the gate, including an exhaustive check over all 4096 levels |
 
 Everything else below is not built yet.
 
@@ -42,13 +45,13 @@ Decision 2026-11-24: the duty gate applies to both the trend rule and the absolu
 
 | ID | Stream | Expect |
 |---|---|---|
-| S2.1 | Wi-Fi bursts, 5/20/50/90% duty, packet lengths 0.2-5 ms, random gaps, at -45 dBm, 1 h simulated each | ¬A |
-| S2.2 | Same at saturation level (-10 dBm) | ¬A at 5/20/50% duty; 90% duty is a **known-limit case**: result recorded, not asserted |
-| S2.3 | Beacon-only (100 ms period, 0.3 ms bursts) | ¬A, and does not move the baseline noticeably |
-| S2.4 | Wi-Fi bursts that slowly rise 20 dB over 20 s (walking toward a router) | ¬A (rising but bursty: duty below the gate) |
+| S2.1 | Wi-Fi bursts, 5/20/50/90% duty, packet lengths 0.2-5 ms, random gaps, at -45 dBm, 5 simulated minutes each | ¬A. **Built, passes** (and the no-gate control also stays quiet: the level is too low to matter) |
+| S2.2 | Same at saturation level (-10 dBm) | ¬A at 5/20/50% duty; **90% duty is also stopped by the gate** (the control alerts). **Built.** The real limit is above 95% duty: a recorded 97% case alerts through the gate. |
+| S2.3 | Beacon-only (100 ms period, 0.3 ms bursts) | ¬A. **Built.** "Does not move the baseline" belongs to Sprint 4a. |
+| S2.4 | Wi-Fi bursts that slowly rise 20 dB over 20 s (walking toward a router) | ¬A (rising but bursty: duty below the gate). **Built; the no-gate control alerts**, so the gate is what stops it. |
 | S2.5 | *Moved to US-13 (S13.1).* A static strong continuous source is now a learning scenario. | |
-| S2.6 | Wi-Fi bursts overlapping a weak rising continuous carrier | A once carrier + bursts cross the confirm criteria (hardest case, expected to need tuning; may be recorded as a known limit with the SNR it needs) |
-| S2.7 | **Step to a moderate continuous level** (floor, then a constant -46 dBm): a source switching on | **Known behavior, measured in Sprint 2:** alerts about 3 s after the step (window 90 for a step at window 61), then clears once the step leaves the 5 s history. Continuous, so the duty gate does not change it; it is indistinguishable from a drone appearing. Recorded, not "fixed". |
+| S2.6 | Wi-Fi bursts overlapping a weak rising continuous carrier | A. **Built, passes: a 500 mW dive over 50% duty Wi-Fi at -45 dBm alerts at about 596 m, 14.9 s of warning** (the 13.1 s without Wi-Fi: the bursts lift the level over the minimum sooner). The carrier lifts the base above the duty threshold, so the gate does not interfere. Model note: a power sum is approximated by a max. |
+| S2.7 | **Step to a moderate continuous level** (floor, then a constant -46 dBm): a source switching on | **Known behavior, built and asserted (alerts within 5 s of the step); unchanged by Sprint 3:** alerts about 3 s after the step (window 90 for a step at window 61), then clears once the step leaves the 5 s history. Continuous, so the duty gate does not change it; it is indistinguishable from a drone appearing. Recorded, not "fixed". |
 | S2.8 | A loud (-10 dBm) **bursty** source at 60% duty: a router next to the wearer. Block means average bursts with gaps, so the window level is about -27 dBm, above the alert level (at 50% it is -31 dBm, just below); without the gate the absolute rule fires. (At 20% duty the mean is about -44 dBm and nothing fires with or without the gate, so that case proves nothing.) | ¬A (this is what gating the absolute-level rule buys) |
 
 ## US-3 Turning/walking is not a threat

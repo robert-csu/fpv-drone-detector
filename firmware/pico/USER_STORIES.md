@@ -54,7 +54,7 @@ is being treated as possibly ambient (US-13).
 - **Both the trend rule and the absolute-level rule require the louder sector's duty to be at least `DUTY_MIN` [TBD]**, so a loud but bursty source (a router next to the wearer) does not alert
 - On replayed ambient recordings: <= 1 false ALERT per hour (Phase 5 target) [validated only once recordings exist]
 - Known limits, stated not hidden:
-  - 90% duty traffic at high level may be indistinguishable from video
+  - traffic above 95% duty passes the gate and looks like video: measured in Sprint 3, 97% duty at -10 dBm alerts, while 60% and 90% duty at -10 dBm and rising bursty traffic are stopped (simulation, not measurement)
   - a sudden step to a moderate continuous level (a source switching on) looks like a rise: measured in Sprint 2, it alerts about 3 s after the step and clears once the step leaves the 5 s history
   - risk: a real drone link that is bursty enough is missed by the duty gate; needs a borrowed digital-link test (TESTING.md Phase 2.4)
 
