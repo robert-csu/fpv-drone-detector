@@ -1,6 +1,6 @@
 # Pico W firmware: sprint plan
 
-Updated 2026-11-24. Each sprint delivers **one working behavior** end to end
+Updated 2026-11-25. Each sprint delivers **one working behavior** end to end
 (stream in -> decision out on the host), not a set of files. Code appears
 only as the minimum needed to make that sprint's tests pass; modules
 (`ring`, `features`, ...) grow sprint by sprint and are never written ahead
@@ -16,8 +16,18 @@ IDs (S1.1, R1, ...): `tests/scenarios/SCENARIOS.md`.
 | 2 Rising trend | **done** | the 16 s target is not met in simulation (13.1 s at 40 m/s); see Sprint 2 |
 | 3 Reject Wi-Fi (duty gate) | **done** | the gate stops 60% and 90% duty at -10 dBm and rising bursty traffic; the real limit is above 95% duty; see Sprint 3 |
 | 4a Baseline tracking | **done** | per-sector baselines; drift and 6 dB mismatch stay within 1 s; see Sprint 4a |
-| 4b Learn away static sources | next (may slip behind Sprint 8) | |
-| 5 to 16 | to do | |
+| 4b Signals add (test model) | next | |
+| 4c Quiet level between bursts | to do | prototyped in simulation |
+| 4d 75% gate for rising signals | to do | swept 60% to 95% in simulation |
+| 4e Evidence counter | to do | prototyped in simulation |
+| 4f Wobble margin | to do | prototyped in simulation |
+| 5 Tiered alerts | to do | rewritten 2026-11-25 |
+| 6 Sector faults | to do | moved after 8 |
+| 7 IMU features | to do | |
+| 8 Fusion, including the turn rule | to do | turn rule prototyped in simulation |
+| 9 to 16 | to do | |
+| Learn away static sources | **replaced, not built** | a short tier-1 buzz takes its place (see Decisions) |
+| Small-rise rule | deferred | needs real recordings |
 
 ## Decisions (2026-11-24)
 
@@ -25,6 +35,22 @@ IDs (S1.1, R1, ...): `tests/scenarios/SCENARIOS.md`.
 - **Duty gate applies to both rules** (absolute-level and trend).
 - **Static strong sources are learned away**, conditionally: baseline plus excess, an alert latch, never learning during WATCH or ALERT (Sprint 4b).
 - **Quiet pattern while learning** (an ALERT state with a `learning` flag, mapped to a quiet pattern in Sprint 5), not the full alert and not a silent window.
+
+## Decisions (2026-11-25, newer; these win over 2026-11-24 where they differ)
+
+From the user's review of simulated scenarios:
+- **Ambient sources should not alert.** If one does (a close camera at power-on), buzz only, no beep, and only for a short time.
+- **A digital dive at 80% duty must alert.** (40% and 60% were not asked to change.)
+- **A dive near a camera must alert sooner.**
+- **A drone already hovering at power-on, and walking toward a hovering drone, must alert.**
+- **Three tiers:** 1 = rhythmic buzz (lowest); 2 = constant buzz and slow beep; 3 = constant buzz and fast beep (highest). Flyby and arrive-then-hover belong in this system.
+- **Gate for rising signals: 75% duty** (Sprint 4d); strong steady signals stay at 95%.
+- **Evidence counter and wobble margin added** (Sprints 4e and 4f).
+- **Turn rule added** (Sprint 8): an alert explained by the wearer's own turn drops to tier 1. The IMU never silences.
+
+**Proposed, not yet confirmed:** tier 1 = strong but not approaching (present at power-on, appeared suddenly, or explained by a turn); tier 2 = rising slowly; tier 3 = rising at 0.5 dB/s or more.
+**Open:** how long a "short" buzz lasts (10 s suggested); whether it is silent or reminds afterwards; which tier walking toward a source gets.
+**Pairs this hardware cannot tell apart:** a camera at power-on and a hovering drone; walking to a camera and walking to a drone.
 
 ## Rules every sprint follows (TDD loop and Definition of Done)
 
@@ -140,36 +166,89 @@ IDLE. Everything later plugs into it.
 **Findings:** (1) a bug in the first version: next to a strong source the detector went to WATCH on the first window and the baseline never finished warming up; the warm-up now runs regardless of state. (2) Without the cap, a source present at power-on pushes the duty threshold above itself and never alerts. (3) Ambient Wi-Fi now costs range: the dive over 50% duty Wi-Fi (S2.6) went from 14.9 s to 9.1 s, because the drone has to stand out above that sector's ambient (the old figure beat the no-Wi-Fi case only because the bursts pushed the level over a fixed minimum). Guard: at least 7 s. (4) A rise of the noise floor alone (+5 dB) cuts the warning from 13.0 s to 5.9 s: a physical limit, recorded. (5) Baselines cost about 0.3 s on the plain 500 mW dive.
 **Not done:** "beacons must not move the baseline" (S2.3) has no dedicated check; real drift rates and floor behaviour need the boards.
 
-## Sprint 4b: Learn away static sources (conditional)
-**Goal:** a camera or link that was already there stops alerting, without silencing a drone. No buttons: learning is automatic and conditional.
-**Stories:** US-13, US-4.
-**Scenarios:** S13.1-S13.8, S2.5 (moved here).
-**Design (to be pinned down by the red tests)**
-- The baseline from 4a is **provisional** for `LEARN_MINUTES` after power-on and after any re-learn.
-- Full alert needs **novelty**: a rise of at least `BASELINE_MARGIN_DB` above the baseline, or the trend rule.
-- A source at or above the alert level **without** novelty (present at power-on) keeps the detector in ALERT with a **`learning` flag**; Sprint 5 maps that to the quiet pattern. The flag is an extra output, so Sprint 1 and 2 tests keep their meaning.
-- If the level stays within `BASELINE_BAND_DB` of the baseline for `LEARN_MINUTES` with no full alert, the baseline is confirmed and the source goes silent.
-- **Latch:** a source that caused a full alert is not learned for `LATCH_MINUTES` (timer or power cycle clears it; no acknowledge input).
-- **Never learn while WATCH or ALERT** is active for that source.
-- Limits recorded, not fixed: masking of a weak drone by a strong static source; a hovering drone present at power-on; walking toward a learned camera.
+## Sprint 4b: Signals add (test model)
+**Goal:** the synthetic tests add powers (floor, drone, camera, Wi-Fi) instead of keeping the strongest.
+**Why first:** `scenario_dive`, `traffic.h` and `scenario_drift` take the maximum, which is not how RF behaves. Judging new features against it would be judging them against a known error.
 **TDD**
-- Red (unit): the provisional and confirmed baseline state machine, with the learn and latch timers at their exact edges (N-1, N, N+1 windows) in simulated time; novelty test at the margin boundary; learning never starts during WATCH or ALERT.
-- Red (scenario): S13.1 to S13.8. S13.2 (a dive over a learned camera still alerts) and S13.5 (a step still alerts) gate the sprint.
-- Green: baseline confirmation, the latch, the `learning` output flag.
-- Harden: property: a full alert is never suppressed while its latch is active; a source that has never been confirmed is never silent; long-run soak with random static sources and dives; metamorphic offset test.
-**Done when:** S13 passes, S2.5 passes in its new form, and the veto-proof property from US-4 still holds. If time runs short this sprint can slip behind Sprint 8; until it lands the detector keeps alerting on static sources, a documented limit.
+- Red (unit): the test helper that combines levels: equal powers give +3 dB, a signal 10 dB below adds about 0.4 dB, order does not matter, the floor alone is unchanged.
+- Green: use it in the scenario generators; update the recorded numbers and guards in `USER_STORIES.md` and `SCENARIOS.md`.
+**Expected (prototype):** the 500 mW dive moves from 12.8 s to about 16.1 s. **This is a change of model, not of the detector, and does not show the 16 s target is met:** whether signals add on top of the 0.69 V floor must be measured on the boards.
+**Done when:** all tests pass with the new model and every changed number is listed.
 
-## Sprint 5: Alert lifecycle and confidence (hysteresis, chatter, patterns)
-**Goal:** ALERT behaves sanely over time: no chatter, clears only after real silence, produces a confidence value that drives beeper/haptic, and has three distinct patterns.
-**Stories:** US-6.
-**Scenarios:** S6.1-S6.5.
+## Sprint 4c: Quiet level between bursts
+**Goal:** Wi-Fi stops costing warning time.
+**Stories:** US-1, US-2.
+**Design:** a low percentile (5th) of each window's samples, per sector, fed through the same rules as the mean level. Use coarse bins to save RAM; integer only.
 **TDD**
-- Red (model-based): a table of (state, event) -> next state for IDLE / WATCH / ALERT checked exhaustively; confirm and hysteresis timers at their exact edges (N-1, N, N+1 windows).
-- Red (unit): `confidence()` is monotonic non-decreasing in level and slope and bounded [0,1]; `alert_pattern()` maps confidence to beep period and haptic duty within configured ranges and returns three distinct patterns: threat, fault, and **learning** (occasional chirp, no haptic) for ALERT with the `learning` flag.
-- Red (scenario): signal flickers off 1 s -> one ALERT onset only; signal gone -> clears after >= 3 s.
-- Green: the state machine hardened into an explicit transition table; pure `alert_pattern()` (no PWM yet).
-- Harden: property: ALERT is never entered without a full confirm window; no state sequence outside the legal edges over random streams.
-**Done when:** the exhaustive transition test passes, the property test finds no illegal edge in 10^6 steps, and the three patterns are pairwise distinct.
+- Red (unit): the percentile exact on known blocks (all equal, two levels at 4/96 and 6/94, empty, full-scale); coarse-bin error bound.
+- Red (scenario): dive with 30% and 50% Wi-Fi, including a louder one, keeps the no-Wi-Fi warning; every ambient case stays as it is today.
+- Harden: property: the quiet level never exceeds the mean; fuzz the histogram; time and RAM budget recorded.
+**Prototype result:** 3.7 to 12.7 s becomes 16.1 s in all three Wi-Fi dives, no new ambient alert. Needs gaps of at least 5%; no help against a bursty digital drone.
+
+## Sprint 4d: 75% gate for rising signals
+**Goal:** a digital video dive at 80% duty alerts (scenario D5).
+**Stories:** US-1, US-2.
+**Design:** the trend rule accepts a gap up to `GAP_MAX_RISING_PERMILLE 250` (duty >= 75%, untested on real links). The absolute-level rule keeps `GAP_MAX_PERMILLE 50`.
+**TDD**
+- Red (unit): gap boundaries for both rules (50/51 for absolute, 250/251 for rising); a strong steady window with gap 51 to 250 does not qualify by level alone.
+- Red (scenario): D5 (80% duty dive, irregular bursts) alerts; a router already 80% busy at power-on never alerts; every analog dive is unchanged.
+- Green: the second constant and the split condition in `detect.c`.
+- Harden: property: a gap above 250 never qualifies at any level; mutation check on swapping the two limits.
+**Why 75 and not 80 (gate sweep, simulation):** with irregular bursts a source passes only if its duty is about 5 points above the gate, so an 80% gate misses the 80% dive. A 75% gate caught it in 20 of 20 runs (about 12.1 s with today's counter, 16.1 s with Sprints 4e and 4f). With a fixed 10 ms frame the cutoff equals the gate. Analog (100%) warning does not depend on the gate.
+**Known costs (simulation):** the gate cannot tell a drone from a router. Walking toward a router that is 80% busy or more alerts for about 25 s. A router at 80% or more that starts downloading while the wearer stands still alerts for 2 s. A drone below about 80% duty (irregular bursts) is missed.
+**Done when:** the boundary and scenario tests pass and the costs are listed in `USER_STORIES.md`.
+
+## Sprint 4e: Evidence counter
+**Goal:** one noisy window no longer throws away the evidence gathered so far.
+**Stories:** US-1.
+**Design:** a qualifying window adds 1 (up to `CONFIRM_WINDOWS`); any other window subtracts `MISS_PENALTY 3`, not below 0. ALERT still needs the count at 30. The count only climbs when more than 75% of windows qualify.
+**Tests that change on purpose:** every test that expects one miss to reset the count (Sprints 1 to 3). List each one before editing it.
+**TDD**
+- Red (unit): exact count after hit/miss sequences; floor at 0 and cap at 30; 3 hits per miss never reaches ALERT, 4 hits per miss does; an empty window costs a miss and still clears the history.
+- Red (scenario): a jittery dive alerts no later than today; ambient cases stay as they are.
+- Green: the counter change in `detect_step`.
+- Harden: property: ALERT is never entered with fewer than 30 qualifying windows; random hit/miss streams against a reference model.
+**Note:** one miss still moves ALERT back to WATCH. Hysteresis and chatter belong to Sprint 5. The baseline stays frozen until the count is back at 0.
+**Done when:** the new counter tests pass and every changed old test is listed.
+
+## Sprint 4f: Wobble margin
+**Goal:** a source that wobbles slowly stops causing false alarms; a quiet one allows an earlier alert.
+**Stories:** US-1, US-2.
+**Design (per sector, integer only, about 300 bytes more):**
+- keep the last 150 levels (15 s);
+- while IDLE, learn the average and the mean absolute deviation of the 1 s average from about 14 to 15 s ago, so a rising drone is not counted as wobble (averaging length up to 300 windows);
+- once 100 such values are seen (about 25 s after power-on): `min_detect` = learned average + max(1.2 dB, 3 x deviation); before that, baseline + 2.4 dB as now;
+- compare the **1 s average** of the current level, not the raw window, with `min_detect`.
+**TDD**
+- Red (unit): the 1 s average and the delayed average on known inputs; deviation of a constant is 0 and of a square wave is exact; the 1.2 dB floor of the margin; the switch-over at 100 values; no learning outside IDLE.
+- Red (scenario): 0.5, 1 and 2 dB fast and slow wobble for 1 h; dives at 500 mW, 25 mW and past a camera with the same wobble; a dive in the first 25 s after power-on.
+- Green: the delayed history, the two learned values, the new `min_detect`.
+- Harden: soak (no overflow or drift over 48 h); property: the margin is never below 1.2 dB; `sizeof(detect_t)` recorded.
+**Prototype results, Sprints 4e and 4f together (simulation, not measurement; settings tuned on these same simulations; signals added as in Sprint 4b):**
+
+| Case | Today | Both |
+|---|---|---|
+| false alarms per hour, slow wobble 1 dB / 2 dB | 54 / 146 | 2.2 / 3.8 |
+| 500 mW analog dive | 16.1 s | 19.2 s |
+| dive near a camera at -35 / -45 dBm | 0.1 / 5.2 s | 1.8 / 8.1 s |
+| walking / running dive | 13.6 / 11.1 s | 18.5 / 15.1 s |
+| turning near a camera (time in ALERT, alarms) | 36 s, 14 | 2 s, 1 |
+| pacing near a camera | 169 s, 15 | 18 s, 2 |
+| ambient cases A1 to A13 | - | identical |
+
+**Known costs:** walking past a camera 29 to 33 s of ALERT; walking up to a hovering drone starts 5 alarms instead of 2; walking to a hovering drone alerts 39 s instead of 49 s; 2 of 2100 jittery dives missed; with 2 dB slow wobble the 25 mW and camera dives fall to about 3.5 s.
+**Done when:** the table is reproduced by repo tests, or each difference is explained.
+
+## Sprint 5: Tiered alerts (replaces the old lifecycle sprint and learn-away)
+**Goal:** three tiers, a short buzz for static sources, no chatter.
+**Stories:** US-6.
+**Needs first:** answers to the open questions in Decisions.
+**TDD**
+- Red (model-based): state and tier transition table, timers at their exact edges (short-buzz time, hysteresis).
+- Red (unit): `alert_pattern(tier)` returns three distinct beeper/motor patterns, with tier 1 using no beep; a separate fault pattern.
+- Red (scenario): camera at power-on: tier 1 for the short time only; hovering drone at power-on: alerts; rising slowly: tier 2; dive: tier 3; flyby rises then clears; arrive-then-hover.
+- Harden: property: a dive is never given tier 1 only; no ALERT without a full confirm window.
+**Done when:** every row of the user's scenario answers has a test.
 
 ## Sprint 6: Sector faults (DEGRADED)
 **Goal:** a dead/stuck/railed sector is detected, isolated, and reported as a fault, not a threat.
@@ -192,6 +271,12 @@ IDLE. Everything later plugs into it.
 **Done when:** unit tests pass; no scenario changes (detector unchanged).
 
 ## Sprint 8: Fusion: turning and walking don't alert, drones during motion still do
+**Turn rule (decided 2026-11-25, build this first).** A turn is 45 degrees or more within 2 s (gyro rate about the gravity axis from the accelerometer; the MPU-6050 has no magnetometer, which is fine over a few seconds). For 8 s after a turn, an alert that begins then is **tier 1** if neither sector is more than 3 dB above the strongest level of the 30 s before the turn; anything stronger upgrades at once. Nothing is silenced. All three numbers are untuned placeholders.
+- Red (unit): yaw integration with bias removed; the 45 degree edge; the 8 s hold edges; the 3 dB edge; upgrade during the hold; any device orientation.
+- Red (scenario): turning and pacing near a camera give tier 1; dives while still, walking and turning still reach the full tier.
+- **Prototype result (simulation):** turning near a camera 36 s of full alarm becomes 0 s (all tier 1); pacing 169 s becomes 6 s full; no drone missed; turning away just before the alert delays the full tier by 3.2 s; walking past or up to a camera is unchanged.
+- Needs Sprint 7 (IMU features).
+
 **Goal:** the core safety behavior: reject self-induced RF changes without ever vetoing a real threat.
 **Stories:** US-3, US-4.
 **Scenarios:** S3.1-S3.5, S4.1-S4.4, R2 with motion, S13.7 (IMU lowers confidence only).
@@ -298,12 +383,12 @@ IDLE. Everything later plugs into it.
 
 ## Ordering, dependencies, and the cut line
 ```
-S0 -> S1 -> S2 -> S3 -> S4a -> S4b -> S5 -> S6 -> S7 -> S8 -> S9
-                                 \                      \
-                                  S10 (ring)             S11 -> S12 -> S13 -> S14 -> S15 -> S16
+done: S0 S1 S2 S3 S4a
+next: S4b -> S4c -> S4d -> S4e -> S4f -> S5 -> S7 -> S8 -> S6 -> S9
+then: S14 -> S15 -> S16        (S10 to S13 can slot in when there is time)
 ```
-- S10 (ring) and S11 (log) only depend on S0 and can swap in earlier or later.
-- S4b depends on S4a (the baseline) and feeds S5 (the learning pattern).
-- Hardware gates: S14 needs `cmake` and the ARM toolchain installed; S15 needs the Pico; S16 needs the Pico and the RF boards (due Nov 25 from JLCPCB, plus shipping).
-- Time left: Dec 10 is 16 days from 2026-11-24. S3 to S8 are the detector's behavior and are the priority. If time runs short, the cut line is: finish S3, S4a, S5, S6, S7, S8, then S14 (so the Pico builds) and S15; S4b can slip behind S8 (the detector then keeps alerting on static sources, a documented limit); push S10-S13 depth (mutation, fuzz, soak) after the first working on-target demo, but keep each sprint's own Definition of Done.
-- Each sprint ends with a commit and a short note in `tests/TRACE.md`; nothing moves on while a sprint's tests are red.
+- Hardware gates: S14 needs `cmake` and the ARM toolchain installed; S15 needs the Pico; S16 needs the Pico and the RF boards.
+- Time left: Dec 10 is 15 days from 2026-11-25. Rough estimates: S4b 1 h, S4c 1.5-2 h, S4d 1 h, S4e 1 h, S4f 2-3 h, S5 1.5-2.5 h, S7 1.5-2.5 h, S8 2.5-4 h, S14 3-6 h, S15 2-4 h.
+- If time runs short: drop S4f before anything below. S4b, S4c, S5, S14, S15 give a demonstrable device; S7 and S8 give the IMU fusion the course requirement asks for (two sensors in one decision), so do not drop them.
+- **Deferred:** the small-rise rule (helps a dive past a camera, 0.3 s to 7.4 s, only after about 20 s standing still; tuned on simulations).
+- Each sprint ends with a commit and a short note in `tests/TRACE.md` (still not written); nothing moves on while a sprint's tests are red.
