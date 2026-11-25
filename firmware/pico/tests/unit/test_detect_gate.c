@@ -97,7 +97,7 @@ static void test_trend_rule_is_gated_too(void){
 
     for(uint32_t window = 0; window < 150; window++){
         uint16_t counts = (uint16_t)(1000 + 2 * window); // the +2 counts/window ramp
-        CHECK_EQ_INT(feed(&bursty, counts, counts, 100, 100), DETECT_IDLE); // rising but bursty: never
+        CHECK_EQ_INT(feed(&bursty, counts, counts, GAP_MAX_RISING_PERMILLE + 1, GAP_MAX_RISING_PERMILLE + 1), DETECT_IDLE); // rising but bursty: never
         feed(&steady, counts, counts, 0, 0);
     }
     CHECK_EQ_INT(steady.state, DETECT_ALERT); // same ramp, continuous: alerts
@@ -127,7 +127,7 @@ static void test_history_keeps_updating_while_gated(void){
     uint32_t window = 0;
 
     for(; window < SLOPE_WINDOWS; window++){
-        feed(&detect, (uint16_t)(1000 + 2 * window), (uint16_t)(1000 + 2 * window), 100, 100);
+        feed(&detect, (uint16_t)(1000 + 2 * window), (uint16_t)(1000 + 2 * window), GAP_MAX_RISING_PERMILLE + 1, GAP_MAX_RISING_PERMILLE + 1);
     }
     CHECK_EQ_INT(detect.state, DETECT_IDLE);
     CHECK_EQ_INT(feed(&detect, (uint16_t)(1000 + 2 * window), (uint16_t)(1000 + 2 * window), 0, 0), DETECT_WATCH);

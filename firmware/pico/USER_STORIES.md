@@ -1,6 +1,6 @@
 # Pico W firmware: user stories
 
-Updated 2026-11-25; simulated numbers are as of Sprint 4b.
+Updated 2026-11-25; simulated numbers are as of Sprint 4d.
 Every test (unit, scenario, property, ...) names the story it covers (`US-n`);
 `tests/TRACE.md` (not yet written) shows any story with no test. Numbers come
 from CLAUDE.md, DESIGN.md and TESTING.md; anything marked **[TBD]** is a
@@ -11,7 +11,8 @@ Vocabulary: **sector** = one RF board (front = ADC0/GPIO26, back = ADC1/GPIO27).
 window** = 3 s of sustained evidence before ALERT. **Absolute-level rule** =
 signal at or above a fixed strong level. **Trend rule** = signal above a minimum
 level whose 5 s least-squares slope is rising. **Duty / gap** = fraction of
-samples above / at-or-below a threshold within a window. **Baseline** = a slow
+samples above / at-or-below a threshold within a window. **Quiet level** = the 5th percentile of a window's samples, the level
+between bursts, judged by the same rules as the window mean. **Baseline** = a slow
 estimate of the ambient level of a sector. **Learning** = a strong static source
 is being treated as possibly ambient (US-13).
 
@@ -20,7 +21,7 @@ is being treated as possibly ambient (US-13).
 - **No extra hardware and no buttons** (decided 2026-11-24). Only the existing
   sensors (2 patch antennas + LTC5582 detectors, MPU-6050), beeper and motor.
   So no polarization ratio, no band-split filters, no mute or acknowledge input.
-- **Duty gate applies to both rules** (absolute-level and trend), Sprint 3.
+- **Duty gate applies to both rules**, with two limits since Sprint 4d: strong steady signals need 95% duty, rising signals 75%.
 - **Static strong sources are learned away**, conditionally (US-13), Sprint 4b.
 - **Quiet pattern while learning**, not the full alert and not a silent window.
 - Hardware physics limits that no software fixes: an energy detector adds
@@ -44,7 +45,7 @@ is being treated as possibly ambient (US-13).
 | 10 dB weaker, 40 m/s | 152 m | 3.8 s |
 | 500 mW, 40 m/s, 2 dB fading | 512 m | 12.8 s |
 
-- With 50% duty Wi-Fi at -45 dBm around the wearer the 40 m/s warning falls to 8.8 s.
+- With 30% or 50% duty Wi-Fi around the wearer the 40 m/s warning stays at 15.5 s (Sprint 4c quiet level; it needs gaps of at least 5% in the Wi-Fi).
 - **The 16 s target is not met in simulation for 500 mW at 40 m/s.** Reported, not hidden (DESIGN.md already expects 0 dB margin at 800 m). Real numbers come from Sprint 16.
 - Sprint 1's absolute-level rule alone never alerts in time on such a dive: it reaches -30 dBm at about 64 m, and the 3 s confirm needs about 120 m of travel.
 - Regression guards are set in `scenario_dive.c`; they are not the design target.
@@ -52,12 +53,13 @@ is being treated as possibly ambient (US-13).
 ### US-2 Don't alarm me for ambient Wi-Fi
 - Given bursty traffic (duty cycle 5, 20, 50, 90%) at any level up to saturation
 - Then 0 ALERTs in each synthetic scenario
-- **Both the trend rule and the absolute-level rule require the louder sector's duty to be at least `DUTY_MIN` [TBD]**, so a loud but bursty source (a router next to the wearer) does not alert
+- **Duty gate:** the absolute-level rule requires 95% duty (`GAP_MAX_PERMILLE`), the trend rule 75% (`GAP_MAX_RISING_PERMILLE`), so a loud but bursty router next to the wearer does not alert
 - On replayed ambient recordings: <= 1 false ALERT per hour (Phase 5 target) [validated only once recordings exist]
 - Known limits, stated not hidden:
-  - traffic above 95% duty passes the gate and looks like video: measured in Sprint 3, 97% duty at -10 dBm alerts, while 60% and 90% duty at -10 dBm and rising bursty traffic are stopped (simulation, not measurement)
+  - traffic above 95% duty passes the strict gate and looks like video: measured in Sprint 3, 97% duty at -10 dBm alerts, while 60% and 90% duty at -10 dBm and rising 50% duty traffic are stopped (simulation, not measurement)
+  - a source about 80% busy or more that rises, such as when walking toward a router in a long download, alerts: 26 s of ALERT in Sprint 4d (simulation)
   - a sudden step to a moderate continuous level (a source switching on) looks like a rise: measured in Sprint 2, it alerts about 3 s after the step and clears once the step leaves the 5 s history
-  - risk: a real drone link that is bursty enough is missed by the duty gate; needs a borrowed digital-link test (TESTING.md Phase 2.4)
+  - risk: a digital drone link below about 80% duty (irregular bursts) is missed; real duty cycles are unknown and need a borrowed digital-link test (TESTING.md Phase 2.4)
 
 ### US-3 Don't alarm me when I turn or walk
 - Given a fixed source and a wearer turning (front/back power swap tracks gyro yaw)

@@ -56,8 +56,8 @@ static void test_ramps_follow_the_same_rule(void){
             for(uint32_t i = 0; i < 150; i++){
                 uint16_t counts = (uint16_t)(start + step * i);
                 detect_window_t window = { .t_ms = i * 100u, .n_blocks = WINDOW_BLOCKS, .front_mean = counts, .back_mean = counts };
-                window.front_gap_permille = GAP_MAX_PERMILLE + 1;
-                window.back_gap_permille = GAP_MAX_PERMILLE + 1;
+                window.front_gap_permille = GAP_MAX_RISING_PERMILLE + 1;
+                window.back_gap_permille = GAP_MAX_RISING_PERMILLE + 1;
                 CHECK_EQ_INT(detect_step(&bursty, &window), DETECT_IDLE);
                 window.front_gap_permille = GAP_MAX_PERMILLE;
                 window.back_gap_permille = GAP_MAX_PERMILLE;

@@ -116,7 +116,7 @@ ramp() {
     local i
     for ((i = 0; i < 150; i++)); do printf '%d,%d,%d,%d,%d\n' $((i * 100)) $((1000 + 2 * i)) $((1000 + 2 * i)) "$1" "$1"; done
 }
-out=$(ramp 100 | "$replay" 2>&1)
+out=$(ramp 251 | "$replay" 2>&1)
 [ "$(printf '%s\n' "$out" | grep -c ALERT)" -eq 0 ] || note "bursty ramp must never ALERT"
 out=$(ramp 0 | "$replay" 2>&1)
 [ "$(printf '%s\n' "$out" | tail -1)" = "14900,ALERT" ] || note "continuous ramp should be ALERT at the end"

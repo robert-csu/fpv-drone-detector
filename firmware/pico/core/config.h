@@ -24,6 +24,7 @@ ESTIMATE FROM DATASHEET | CHECK TESTING.md
 #define SLOPE_MIN_MDB_PER_S 150 // minimum rise: TBD real fit
 
 #define GAP_MAX_PERMILLE 50 // largest gap that still counts as continuous
+#define GAP_MAX_RISING_PERMILLE 250 // looser gate for a rising signal (75% duty): TBD
 #define DUTY_THRESHOLD_COUNTS 900 // samples above this are "on"
 
 #define BASELINE_WARMUP_WINDOWS 10       // 1 s of windows to initialize the ambient estimate: TBD
