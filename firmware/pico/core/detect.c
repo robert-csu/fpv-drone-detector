@@ -7,6 +7,7 @@
 
 static void sector_init(sector_t *sector){
     baseline_init(&sector->baseline);
+    wobble_init(&sector->wobble);
     memset(sector->history, 0, sizeof(sector->history));
     sector->history_n = 0;
 }
@@ -17,6 +18,7 @@ static int sector_qualifies(sector_t *sector, uint16_t mean, uint16_t gap, int l
     if(learn || !baseline_ready(&sector->baseline)){
         baseline_update(&sector->baseline, level);
     }
+    wobble_update(&sector->wobble, level, learn);
 
     if(sector->history_n == SLOPE_WINDOWS){
         memmove(sector->history, sector->history + 1, (SLOPE_WINDOWS - 1) * sizeof(sector->history[0]));
@@ -33,8 +35,15 @@ static int sector_qualifies(sector_t *sector, uint16_t mean, uint16_t gap, int l
     }
 
     int32_t min_detect = baseline_ready(&sector->baseline) ? baseline_dbm10(&sector->baseline) + MIN_DETECT_MARGIN_DBM10 : MIN_DETECT_DBM10;
+    int high = level >= min_detect;
+    // once enough is learned, the margin fits how much this level normally wobbles
+    if(wobble_ready(&sector->wobble)){
+        min_detect = wobble_threshold_dbm10(&sector->wobble);
+        high = wobble_recent_dbm10(&sector->wobble) >= min_detect && level >= min_detect - WOBBLE_NOW_BELOW_DBM10;
+    }
+
     int strong = gap <= GAP_MAX_PERMILLE && level >= ALERT_LEVEL_DBM10;
-    int approaching = gap <= GAP_MAX_RISING_PERMILLE && level >= min_detect && rising;
+    int approaching = gap <= GAP_MAX_RISING_PERMILLE && high && rising;
     return strong || approaching;
 }
 

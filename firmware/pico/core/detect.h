@@ -5,6 +5,7 @@
 
 #include "config.h"
 #include "baseline.h"
+#include "wobble.h"
 
 typedef enum{
     DETECT_IDLE = 0,
@@ -28,6 +29,7 @@ typedef struct{
     baseline_t baseline;
     int16_t history[SLOPE_WINDOWS];
     uint32_t history_n;
+    wobble_t wobble;
 } sector_t;
 
 typedef struct{

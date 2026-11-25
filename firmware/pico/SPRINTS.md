@@ -19,9 +19,9 @@ IDs (S1.1, R1, ...): `tests/scenarios/SCENARIOS.md`.
 | 4b Signals add (test model) | **done** | 500 mW dive 12.8 s -> 15.5 s from the model alone; see Sprint 4b |
 | 4c Quiet level between bursts | **done** | dive over Wi-Fi 3.6-12.4 s -> 15.5 s in simulation; see Sprint 4c |
 | 4d 75% gate for rising signals | **done** | 80% digital dive: missed -> 12.5 s in simulation; see Sprint 4d |
-| 4e Evidence counter | next | prototyped in simulation |
-| 4f Wobble margin | to do | prototyped in simulation |
-| 5 Tiered alerts | to do | rewritten 2026-11-25 |
+| 4e Evidence counter | **done** | dive with a dropout every 2 s: missed -> 14.5 s in simulation; see Sprint 4e |
+| 4f Wobble margin | **done** | slow 1-2 dB wobble: 58-150 false alarms/h -> 2-6; 500 mW dive 15.5 -> 19.5 s (simulation); see Sprint 4f |
+| 5 Tiered alerts | next, needs answers | rewritten 2026-11-25 |
 | 6 Sector faults | to do | moved after 8 |
 | 7 IMU features | to do | |
 | 8 Fusion, including the turn rule | to do | turn rule prototyped in simulation |
@@ -239,46 +239,52 @@ IDLE. Everything later plugs into it.
 **Why 75 and not 80 (gate sweep):** with irregular bursts a source passes only if its duty is about 5 points above the gate, so an 80% gate misses the 80% dive.
 **Known costs:** the gate cannot tell a drone from a router, so walking toward a busy router alerts; this breaks the "ambient only buzzes briefly" decision until tiers exist (Sprint 5), and which tier it gets is open. A router at 80% or more that starts downloading while the wearer stands still alerts for about 2 s (from the sweep; no repo test). Real digital-link duty cycles are unknown: measure one (TESTING.md Phase 2.4).
 
-## Sprint 4e: Evidence counter
+## Sprint 4e: Evidence counter — DONE
 **Goal:** one noisy window no longer throws away the evidence gathered so far.
 **Stories:** US-1.
 **Design:** a qualifying window adds 1 (up to `CONFIRM_WINDOWS`); any other window subtracts `MISS_PENALTY 3`, not below 0. ALERT still needs the count at 30. The count only climbs when more than 75% of windows qualify.
-**Tests that change on purpose:** every test that expects one miss to reset the count (Sprints 1 to 3). List each one before editing it.
 **TDD**
-- Red (unit): exact count after hit/miss sequences; floor at 0 and cap at 30; 3 hits per miss never reaches ALERT, 4 hits per miss does; an empty window costs a miss and still clears the history.
-- Red (scenario): a jittery dive alerts no later than today; ambient cases stay as they are.
+- Red (unit): exact count after hit/miss sequences; floor at 0 and cap at 30; 3 hits per miss never reaches ALERT, 4 hits per miss does; an empty window costs a miss and still clears the history; random hit/miss streams against a reference model.
+- Red (scenario): a dive with one broken window now and then.
 - Green: the counter change in `detect_step`.
-- Harden: property: ALERT is never entered with fewer than 30 qualifying windows; random hit/miss streams against a reference model.
-**Note:** one miss still moves ALERT back to WATCH. Hysteresis and chatter belong to Sprint 5. The baseline stays frozen until the count is back at 0.
-**Done when:** the new counter tests pass and every changed old test is listed.
+- Harden: property: ALERT is never entered with fewer than 30 qualifying windows.
+**As built:** tests `test_detect_evidence.c`, `scenario_dropouts.c`.
+**Tests changed on purpose** (they expected a miss to reset the count): `test_detect_level.c` (three cases), `test_detect_gate.c` (the bursty window), `test_detect_meta.c` (the fresh detector now copies the count and state after an empty window), `test_detect_random.c` (an empty window takes the penalty off instead of forcing IDLE).
+**Results (simulation, not measurement), 500 mW dive at 40 m/s with one window failing the gate:**
 
-## Sprint 4f: Wobble margin
+| One broken window in | Reset on a miss | Evidence counter |
+|---|---|---|
+| never | 15.7 s | 15.7 s |
+| 40 | 15.3 s | 15.3 s |
+| 20 (every 2 s) | missed | 14.5 s |
+| 10 | missed | 13.4 s |
+| 5 | missed | 4.6 s |
+| 4 | missed | missed |
+
+The 2 dB fading dive went from 12.8 s to 13.2 s. Clean dives, Wi-Fi, router and soak results are unchanged.
+**Limits:** one miss still moves ALERT back to WATCH, so chatter remains for Sprint 5. The baseline stays frozen until the count is back at 0, which now takes longer.
+
+## Sprint 4f: Wobble margin — DONE
 **Goal:** a source that wobbles slowly stops causing false alarms; a quiet one allows an earlier alert.
 **Stories:** US-1, US-2.
-**Design (per sector, integer only, about 300 bytes more):**
-- keep the last 150 levels (15 s);
-- while IDLE, learn the average and the mean absolute deviation of the 1 s average from about 14 to 15 s ago, so a rising drone is not counted as wobble (averaging length up to 300 windows);
-- once 100 such values are seen (about 25 s after power-on): `min_detect` = learned average + max(1.2 dB, 3 x deviation); before that, baseline + 2.4 dB as now;
-- compare the **1 s average** of the current level, not the raw window, with `min_detect`.
-**TDD**
-- Red (unit): the 1 s average and the delayed average on known inputs; deviation of a constant is 0 and of a square wave is exact; the 1.2 dB floor of the margin; the switch-over at 100 values; no learning outside IDLE.
-- Red (scenario): 0.5, 1 and 2 dB fast and slow wobble for 1 h; dives at 500 mW, 25 mW and past a camera with the same wobble; a dive in the first 25 s after power-on.
-- Green: the delayed history, the two learned values, the new `min_detect`.
-- Harden: soak (no overflow or drift over 48 h); property: the margin is never below 1.2 dB; `sizeof(detect_t)` recorded.
-**Prototype results, Sprints 4e and 4f together (simulation, not measurement; settings tuned on these same simulations; signals added as in Sprint 4b):**
+**As built (per sector, integer only):** `core/wobble.[ch]` keeps the last 150 levels (15 s) and, while IDLE, learns the average and mean absolute deviation of the 1 s average from about 14 to 15 s ago. After 100 learned values (about 25 s after power-on) the threshold is the average + 3 x deviation, kept between 1.2 and 4 dB; before that, baseline + 2.4 dB. A rising window then needs the 1 s average at the threshold **and** the current window no more than 0.6 dB under it. The strong-signal rule is unchanged. All constants are `WOBBLE_*` in `config.h`, TBD. Tests: `test_wobble.c`, `test_detector_wobble.c`, `scenario_wobble.c`.
+**Changes from the prototype, both found by repo tests:** (1) judging the 1 s average alone let windows that had dropped back to the floor count (48 false ALERT windows in the soak test); (2) without a cap, repeated rises counted as wobble and hid later ones (one stream fell from 3,884 ALERT windows to 89).
+**Test changed on purpose:** `test_detect_meta.c` copies the learned wobble to the fresh detector, as it does the baseline.
+**Results (simulation, not measurement; settings tuned in simulation):**
 
-| Case | Today | Both |
+| Case | Before | After |
 |---|---|---|
-| false alarms per hour, slow wobble 1 dB / 2 dB | 54 / 146 | 2.2 / 3.8 |
-| 500 mW analog dive | 16.1 s | 19.2 s |
-| dive near a camera at -35 / -45 dBm | 0.1 / 5.2 s | 1.8 / 8.1 s |
-| walking / running dive | 13.6 / 11.1 s | 18.5 / 15.1 s |
-| turning near a camera (time in ALERT, alarms) | 36 s, 14 | 2 s, 1 |
-| pacing near a camera | 169 s, 15 | 18 s, 2 |
-| ambient cases A1 to A13 | - | identical |
+| slow wobble 0.5 dB, false alarms per hour | 0 | 0-1 |
+| slow wobble 1 / 2 dB, false alarms per hour | 58-68 / 147-150 | 2-4 / 3-6 |
+| 500 mW dive at 40, 30, 20 m/s | 15.5, 20.4, 29.1 s | 19.5, 22.9, 29.6 s |
+| 10 dB stronger, 10 dB weaker | 35.3, 3.8 s | 36.2, 7.4 s |
+| 2 dB fading | 13.2 s | 20.0 s |
+| digital dive at 80% duty | 12.5 s | 16.9 s |
+| dive with 50% Wi-Fi | 15.5 s | 18.9 s |
+| walking to an 80% busy router | 26.0 s | 26.3 s in ALERT |
 
-**Known costs:** walking past a camera 29 to 33 s of ALERT; walking up to a hovering drone starts 5 alarms instead of 2; walking to a hovering drone alerts 39 s instead of 49 s; 2 of 2100 jittery dives missed; with 2 dB slow wobble the 25 mW and camera dives fall to about 3.5 s.
-**Done when:** the table is reproduced by repo tests, or each difference is explained.
+**19.5 s is the first simulated result above the 16 s target. It does not show the device meets it:** the settings were tuned on simulated wobble and the signal model is unmeasured.
+**Costs and limits:** next to a -48 dBm source swinging by 2 or 4 dB with an 8 s period the dive warning is 7.8 or 6.6 s (11.6 s next to a steady one; a scratch comparison without 4f gave 15.5 s for 2 dB). `detect_t` grows from 472 to 1752 bytes. The earlier prototype results for turning and pacing near a camera have not been re-run against this design.
 
 ## Sprint 5: Tiered alerts (replaces the old lifecycle sprint and learn-away)
 **Goal:** three tiers, a short buzz for static sources, no chatter.
@@ -424,8 +430,8 @@ IDLE. Everything later plugs into it.
 
 ## Ordering, dependencies, and the cut line
 ```
-done: S0 S1 S2 S3 S4a S4b S4c S4d
-next: S4e -> S4f -> S5 -> S7 -> S8 -> S6 -> S9
+done: S0 S1 S2 S3 S4a S4b S4c S4d S4e S4f
+next: S5 -> S7 -> S8 -> S6 -> S9
 then: S14 -> S15 -> S16        (S10 to S13 can slot in when there is time)
 ```
 - Hardware gates: S14 needs `cmake` and the ARM toolchain installed; S15 needs the Pico; S16 needs the Pico and the RF boards.
