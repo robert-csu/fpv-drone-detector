@@ -39,4 +39,12 @@ ESTIMATE FROM DATASHEET | CHECK TESTING.md
 #define HIST_SHIFT 2       // 4 ADC counts (about 0.1 dB) per bin
 #define HIST_BINS ((ADC_MAX_COUNTS + 1) >> HIST_SHIFT)
 
+#define WOBBLE_LAG_WINDOWS 150      // learn from levels about 15 s old, so a rising drone is not counted: TBD
+#define WOBBLE_MEAN_WINDOWS 10      // compare 1 s averages
+#define WOBBLE_AVERAGE_WINDOWS 300  // longest averaging length, 30 s: TBD
+#define WOBBLE_READY_WINDOWS 100    // values learned before the margin is used: TBD
+#define WOBBLE_MULTIPLIER 3         // margin = 3 x the mean deviation: TBD
+#define WOBBLE_MIN_MARGIN_DBM10 12  // never below 1.2 dB: TBD
+#define WOBBLE_MAX_MARGIN_DBM10 40  // never above 4 dB, so repeated rises cannot hide the next one: TBD
+#define WOBBLE_NOW_BELOW_DBM10 6    // the current window may be this far under the threshold: TBD
 #endif

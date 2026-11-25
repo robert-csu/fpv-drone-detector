@@ -102,6 +102,8 @@ int main(void){
         detect_step(&fresh, &empty);
         fresh.front.baseline = long_run.front.baseline; // the ambient estimate is meant to survive an empty window
         fresh.back.baseline = long_run.back.baseline;
+        fresh.front.wobble = long_run.front.wobble; // learned wobble survives an empty window, like the baseline
+        fresh.back.wobble = long_run.back.wobble;
         fresh.qualifying = long_run.qualifying; // an empty window only takes the penalty off the count
         fresh.state = long_run.state;
         for (uint32_t i = split; i < split + 200; i++){

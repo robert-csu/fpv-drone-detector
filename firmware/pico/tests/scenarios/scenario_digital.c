@@ -49,8 +49,8 @@ int main(void){
     for(size_t k = 0; k < sizeof(duties) / sizeof(duties[0]); k++){
         printf("D5  dive at %2u%% duty            warning %5.1f s\n", duties[k] / 10, dive_warning(duties[k]));
     }
-    CHECK(dive_warning(800) >= 11.0);
-    CHECK(dive_warning(900) >= 13.0);
+    CHECK(dive_warning(800) >= 15.0);
+    CHECK(dive_warning(900) >= 16.0);
 
     double busy = router_alert_s(800, 0);
     printf("router 80%% busy from power-on    %5.1f s in ALERT\n", busy);

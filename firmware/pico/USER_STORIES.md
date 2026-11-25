@@ -1,6 +1,6 @@
 # Pico W firmware: user stories
 
-Updated 2026-11-25; simulated numbers are as of Sprint 4d.
+Updated 2026-11-25; simulated numbers are as of Sprint 4f.
 Every test (unit, scenario, property, ...) names the story it covers (`US-n`);
 `tests/TRACE.md` (not yet written) shows any story with no test. Numbers come
 from CLAUDE.md, DESIGN.md and TESTING.md; anything marked **[TBD]** is a
@@ -38,17 +38,21 @@ is being treated as possibly ambient (US-13).
 
 | Case | Alert range | Warning |
 |---|---|---|
-| 500 mW, 40 m/s | 620 m | 15.5 s |
-| 500 mW, 30 m/s | 612 m | 20.4 s |
-| 500 mW, 20 m/s | 582 m | 29.1 s |
-| 10 dB stronger, 40 m/s | 1412 m | 35.3 s |
-| 10 dB weaker, 40 m/s | 152 m | 3.8 s |
-| 500 mW, 40 m/s, 2 dB fading | 512 m | 12.8 s |
+| 500 mW, 40 m/s | 780 m | 19.5 s |
+| 500 mW, 30 m/s | 687 m | 22.9 s |
+| 500 mW, 20 m/s | 592 m | 29.6 s |
+| 10 dB stronger, 40 m/s | 1448 m | 36.2 s |
+| 10 dB weaker, 40 m/s | 296 m | 7.4 s |
+| 500 mW, 40 m/s, 2 dB fading | 800 m | 20.0 s |
 
-- With 30% or 50% duty Wi-Fi around the wearer the 40 m/s warning stays at 15.5 s (Sprint 4c quiet level; it needs gaps of at least 5% in the Wi-Fi).
-- **The 16 s target is not met in simulation for 500 mW at 40 m/s.** Reported, not hidden (DESIGN.md already expects 0 dB margin at 800 m). Real numbers come from Sprint 16.
+- With 30% or 50% duty Wi-Fi around the wearer the 40 m/s warning is 18.9 s (Sprint 4c quiet level; it needs gaps of at least 5% in the Wi-Fi).
+- **The 16 s target is exceeded in simulation (19.5 s) since Sprint 4f. This does not show the device meets it:** margins were tuned on simulated wobble and the signal model is unmeasured. Real numbers come from Sprint 16.
 - Sprint 1's absolute-level rule alone never alerts in time on such a dive: it reaches -30 dBm at about 64 m, and the 3 s confirm needs about 120 m of travel.
 - Regression guards are set in `scenario_dive.c`; they are not the design target.
+
+- **Evidence counter (Sprint 4e):** a window that does not qualify takes 3 off the confirm count instead of resetting it. A dive whose link breaks every 2 s gets 14.5 s of warning (missed before); one broken window in 4 is still missed (simulation).
+
+- **Wobble margin (Sprint 4f):** the margin a rising signal needs follows how much each sector normally wanders (1.2 to 4 dB). Slow 1-2 dB wobble gives 2-6 false alarms per hour (58-150 before), still above the <= 1 per hour target. Cost: next to a source that keeps swinging by 2 dB the dive warning is 7.8 s (simulation).
 
 ### US-2 Don't alarm me for ambient Wi-Fi
 - Given bursty traffic (duty cycle 5, 20, 50, 90%) at any level up to saturation

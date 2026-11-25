@@ -36,6 +36,10 @@ Legend: **A** = reaches ALERT, **¬A** = never reaches ALERT, **D** = DEGRADED.
 | `scenario_quiet.c` | US-1: a dive with 30% and 50% Wi-Fi keeps the no-Wi-Fi warning |
 | `tests/unit/test_detect_rising_gap.c` | the two gate limits |
 | `scenario_digital.c` | D5: digital dives at 60 to 90% duty, and a busy router standing and walking |
+| `tests/unit/test_detect_evidence.c` | the confirm count: hits, misses, limits and a reference model |
+| `scenario_dropouts.c` | R3 in part: a dive with one window failing the gate now and then |
+| `tests/unit/test_wobble.c`, `test_detector_wobble.c` | the learned wobble margin and its use in the detector |
+| `scenario_wobble.c` | US-2: an hour of slow 0.5-2 dB wobble; dives after wobble and next to a swinging source |
 | `tests/unit/test_baseline.c`, `test_detect_baseline.c`, `test_duty_threshold.c`, `test_detect_offset.c` | the baseline tracker, its use in the detector, the duty threshold, and the level-offset property |
 
 Everything else below is not built yet.
@@ -44,10 +48,10 @@ Everything else below is not built yet.
 | ID | Stream | Expect |
 |---|---|---|
 | S1.1 | Continuous carrier, level ramps -55 -> -15 dBm over 20 s (steady dive), no IMU motion | A; first ALERT <= 3 s after the trend rule qualifies. **Partly covered** (see Status). |
-| S1.2 | Dive from 3000 m at 40, 30 and 20 m/s, 500 mW (-52 dBm at 800 m); level `= P800 - 20·log10(d/800)`, added to the floor | A. **Simulated (Sprint 4b): 15.5 s, 20.4 s, 29.1 s of warning** at 40, 30, 20 m/s. Guards: see the test. The 16 s design target is **not met** at 40 m/s in simulation. |
-| S1.3 | Same dive 10 dB stronger and 10 dB weaker | A. **Simulated (Sprint 4b): 35.3 s and 3.8 s.** (The stronger case fell from 45.9 s: it now rises out of the floor gradually.) Information about range, not a pass/fail on the target. |
-| S1.4 | Dive with 2 dB uniform fading (multipath) | A. **Simulated (Sprint 4b): 12.8 s** (versus 15.5 s without fading). |
-| S1.5 | Signal arrives only in the back sector, then only in the front | A (non-directional alert). **Simulated (Sprint 4b): 15.6 s back only, 15.7 s front only.** |
+| S1.2 | Dive from 3000 m at 40, 30 and 20 m/s, 500 mW (-52 dBm at 800 m); level `= P800 - 20·log10(d/800)`, added to the floor | A. **Simulated (Sprint 4f): 19.5 s, 22.9 s, 29.6 s of warning** at 40, 30, 20 m/s. Guards: see the test. The 16 s design target is exceeded in simulation only; not verified. |
+| S1.3 | Same dive 10 dB stronger and 10 dB weaker | A. **Simulated (Sprint 4f): 36.2 s and 7.4 s.** Information about range, not a pass/fail on the target. |
+| S1.4 | Dive with 2 dB uniform fading (multipath) | A. **Simulated (Sprint 4f): 20.0 s** (versus 19.5 s without fading). |
+| S1.5 | Signal arrives only in the back sector, then only in the front | A (non-directional alert). **Simulated (Sprint 4f): 19.6 s back only, 19.5 s front only.** |
 | S1.6 | Signal never rises above floor + margin | ¬A (sensitivity limit is respected, no hallucinated alert) |
 
 ## US-2 No false alarms from Wi-Fi
@@ -142,9 +146,9 @@ Decision 2026-11-24. Thresholds `LEARN_MINUTES`, `BASELINE_BAND_DB`, `BASELINE_M
 ## Robustness extras (supporting US-1..US-5, from the adversarial list)
 | ID | Stream | Expect |
 |---|---|---|
-| R1 | Floor drifts +/-5 dB over 30 min (temperature) | baseline follows; no ALERT; S1.1 still A at the end of drift. **Built** (`scenario_drift.c`): 17.0 s and 16.5 s against 16.9 s, no false WATCH. A floor-only rise of 5 dB gives 8.6 s (recorded limit). |
-| R2 | Sector gain mismatch up to 6 dB | S3.* still ¬A; S1.* still A. **Built for the dive** (`scenario_drift.c`): 16.5, 16.9 and 15.9 s against 16.2 s for one matched sector. The turning cases (S3) are not built yet. |
-| R3 | Narrow (1-3 window) dropouts inside a continuous dive | still A |
+| R1 | Floor drifts +/-5 dB over 30 min (temperature) | baseline follows; no ALERT; S1.1 still A at the end of drift. **Built** (`scenario_drift.c`): 19.6 s and 19.2 s against 19.5 s, no false WATCH. A floor-only rise of 5 dB gives 12.5 s (recorded limit). |
+| R2 | Sector gain mismatch up to 6 dB | S3.* still ¬A; S1.* still A. **Built for the dive** (`scenario_drift.c`): 19.3, 18.9 and 19.4 s against 19.6 s for one matched sector. The turning cases (S3) are not built yet. |
+| R3 | Narrow (1-3 window) dropouts inside a continuous dive | still A. **Partly built** (`scenario_dropouts.c`, Sprint 4f): single windows that fail the gate; every 2 s still gives 19.3 s, one in 4 is missed. Level drops to the floor and 2-3 window dropouts are not tested. |
 | R4 | ADC DC offset +/- 20 LSB | no ALERT from offset alone. **Built** (`scenario_adc_offset.c`). |
 | R5 | Timestamp jumps backward / u32 wrap | no crash; windows near the jump invalid |
 | R6 | Random garbage (fuzz-style) streams | never crash; outputs in range. **Partly built** (`test_detect_random.c`, `test_features_random.c`). |
