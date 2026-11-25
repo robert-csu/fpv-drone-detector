@@ -4,3 +4,5 @@
 .history/
 *.bak
 firmware/pico/build/
+firmware/pico/build-pico/
+.vscode/

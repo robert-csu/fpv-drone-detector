@@ -19,7 +19,7 @@ int main(void){
         while(n > 0 && (line[n-1] == '\n' || line[n-1] == '\r')) {
             line[--n] = '\0';
         }
-        if(n == 0){
+        if(n == 0 || line[0] == '#'){
             continue;
         }
 
