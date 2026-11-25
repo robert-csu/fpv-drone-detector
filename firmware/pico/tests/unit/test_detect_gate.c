@@ -107,8 +107,8 @@ static void test_a_bursty_window_resets_the_count(void){
     detect_t detect;
     detect_init(&detect);
     feed_n(&detect, CONFIRM_WINDOWS - 1, LOUD, LOUD, 0, 0);
-    CHECK_EQ_INT(feed(&detect, LOUD, LOUD, 500, 500), DETECT_IDLE);
-    CHECK_EQ_INT(feed_n(&detect, CONFIRM_WINDOWS - 1, LOUD, LOUD, 0, 0), DETECT_WATCH); // not ALERT
+    CHECK_EQ_INT(feed(&detect, LOUD, LOUD, 500, 500), DETECT_WATCH);
+    CHECK_EQ_INT(detect.qualifying, CONFIRM_WINDOWS - 1 - MISS_PENALTY);
 }
 
 static void test_empty_window_ignores_the_gap(void){

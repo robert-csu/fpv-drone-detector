@@ -55,15 +55,15 @@ static void test_miss_resets_count(void){
     detect_t detect;
     detect_init(&detect);
     feed_n(&detect, CONFIRM_WINDOWS - 1, LOUD, LOUD);
-    CHECK_EQ_INT(feed(&detect, FLOOR, FLOOR), DETECT_IDLE);
-    CHECK_EQ_INT(feed_n(&detect, CONFIRM_WINDOWS - 1, LOUD, LOUD), DETECT_WATCH); // not ALERT
+    CHECK_EQ_INT(feed(&detect, FLOOR, FLOOR), DETECT_WATCH);
+    CHECK_EQ_INT(detect.qualifying, CONFIRM_WINDOWS - 1 - MISS_PENALTY);
 }
 
 static void test_miss_drops_alert(void){
     detect_t detect;
     detect_init(&detect);
     feed_n(&detect, CONFIRM_WINDOWS, LOUD, LOUD);
-    CHECK_EQ_INT(feed(&detect, FLOOR, FLOOR), DETECT_IDLE);
+    CHECK_EQ_INT(feed(&detect, FLOOR, FLOOR), DETECT_WATCH);
 }
 
 static void test_boundary_just_below_level(void){
@@ -91,8 +91,8 @@ static void test_empty_window_is_a_miss(void){
     detect_init(&detect);
     feed_n(&detect, 10, LOUD, LOUD);
     detect_window_t empty = { .t_ms = 0, .n_blocks = 0, .front_mean = LOUD, .back_mean = LOUD };
-    CHECK_EQ_INT(detect_step(&detect, &empty), DETECT_IDLE);
-    CHECK_EQ_INT(feed(&detect, LOUD, LOUD), DETECT_WATCH); // restarts count to 1
+    CHECK_EQ_INT(detect_step(&detect, &empty), DETECT_WATCH);
+    CHECK_EQ_INT(detect.qualifying, 10 - MISS_PENALTY);
 }
 
 static void test_init_resets_counter(void){

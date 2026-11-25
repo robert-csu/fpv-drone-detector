@@ -89,6 +89,9 @@ detect_state_t detect_step(detect_t *detect, const detect_window_t *window){
             detect->qualifying++;
         }
     }
+    else if(detect->qualifying > MISS_PENALTY){
+        detect->qualifying -= MISS_PENALTY;
+    }
     else {
         detect->qualifying = 0;
     }

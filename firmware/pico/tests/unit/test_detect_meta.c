@@ -102,6 +102,8 @@ int main(void){
         detect_step(&fresh, &empty);
         fresh.front.baseline = long_run.front.baseline; // the ambient estimate is meant to survive an empty window
         fresh.back.baseline = long_run.back.baseline;
+        fresh.qualifying = long_run.qualifying; // an empty window only takes the penalty off the count
+        fresh.state = long_run.state;
         for (uint32_t i = split; i < split + 200; i++){
             detect_window_t window = { .t_ms = i * 100u, .n_blocks = blocks[i], .front_mean = front[i], .back_mean = back[i] };
             CHECK_EQ_INT(detect_step(&long_run, &window), detect_step(&fresh, &window));
