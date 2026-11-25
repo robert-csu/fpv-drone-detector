@@ -5,46 +5,69 @@
 
 #include <string.h>
 
+static void sector_init(sector_t *sector){
+    baseline_init(&sector->baseline);
+    memset(sector->history, 0, sizeof(sector->history));
+    sector->history_n = 0;
+}
+
+static int sector_qualifies(sector_t *sector, uint16_t mean, uint16_t gap, int learn){
+    int32_t level = adc_to_dbm10(mean);
+
+    if(learn || !baseline_ready(&sector->baseline)){
+        baseline_update(&sector->baseline, level);
+    }
+
+    if(sector->history_n == SLOPE_WINDOWS){
+        memmove(sector->history, sector->history + 1, (SLOPE_WINDOWS - 1) * sizeof(sector->history[0]));
+        sector->history[SLOPE_WINDOWS - 1] = (int16_t)level;
+    }
+    else{
+        sector->history[sector->history_n++] = (int16_t)level;
+    }
+
+    int rising = 0;
+    if(sector->history_n == SLOPE_WINDOWS){
+        int32_t slope = 0;
+        rising = ls_slope_mdb_per_s(sector->history, SLOPE_WINDOWS, &slope) && slope >= SLOPE_MIN_MDB_PER_S;
+    }
+
+    int32_t min_detect = baseline_ready(&sector->baseline) ? baseline_dbm10(&sector->baseline) + MIN_DETECT_MARGIN_DBM10 : MIN_DETECT_DBM10;
+    int continuous = gap <= GAP_MAX_PERMILLE;
+    return continuous && (level >= ALERT_LEVEL_DBM10 || (level >= min_detect && rising));
+}
+
+uint16_t detect_duty_threshold(const sector_t *sector){
+    if(!baseline_ready(&sector->baseline)){
+        return DUTY_THRESHOLD_COUNTS;
+    }
+    int32_t level = baseline_dbm10(&sector->baseline) + DUTY_MARGIN_DBM10;
+    if(level > DUTY_THRESHOLD_MAX_DBM10){
+        level = DUTY_THRESHOLD_MAX_DBM10;
+    }
+    return dbm10_to_adc(level);
+}
+
 void detect_init(detect_t *detect){
     detect->state = DETECT_IDLE;
     detect->qualifying = 0;
-    memset(detect->history, 0, sizeof(detect->history));
-    detect->history_n = 0;
+    sector_init(&detect->front);
+    sector_init(&detect->back);
 }
+
 
 detect_state_t detect_step(detect_t *detect, const detect_window_t *window){
     int qualifies = 0;
 
     if(window->n_blocks == 0){
-        detect->history_n = 0;
+        detect->front.history_n = 0;
+        detect->back.history_n = 0;
     }
     else{
-        int front_louder = window->front_mean > window->back_mean;
-        uint16_t loud = front_louder ? window->front_mean : window->back_mean;
-        uint16_t gap = front_louder ? window->front_gap_permille : window->back_gap_permille;
-
-        if(window->front_mean == window->back_mean && window->front_gap_permille < window->back_gap_permille){
-            gap = window->front_gap_permille; // a tie: use the more continuous sector, so front/back order does not matter
-        }
-
-        int32_t level = adc_to_dbm10(loud);
-
-        if(detect->history_n == SLOPE_WINDOWS){
-            memmove(detect->history, detect->history + 1, (SLOPE_WINDOWS - 1) * sizeof(detect->history[0]));
-            detect->history[SLOPE_WINDOWS - 1] = (int16_t)level;
-        }
-        else{
-            detect->history[detect->history_n++] = (int16_t)level;
-        }
-
-        int rising = 0;
-        if(detect->history_n == SLOPE_WINDOWS){
-            int32_t slope = 0;
-            rising = ls_slope_mdb_per_s(detect->history, SLOPE_WINDOWS, &slope) && slope >= SLOPE_MIN_MDB_PER_S;
-        }
-
-        int continuous = gap <= GAP_MAX_PERMILLE;
-        qualifies = continuous && (level >= ALERT_LEVEL_DBM10 || (level >= MIN_DETECT_DBM10 && rising));
+        int learn = detect->state == DETECT_IDLE;
+        int front = sector_qualifies(&detect->front, window->front_mean, window->front_gap_permille, learn);
+        int back = sector_qualifies(&detect->back, window->back_mean, window->back_gap_permille, learn);
+        qualifies = front || back;
     }
 
     if(qualifies){

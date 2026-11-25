@@ -13,9 +13,20 @@ static detect_state_t feed(detect_t *detect, uint16_t counts){
     return detect_step(detect, &window);
 }
 
+// 1 s of idle floor so the baseline is the floor, then an empty window to clear the history
+static void prime(detect_t *detect){
+    detect_window_t quiet = { .n_blocks = WINDOW_BLOCKS, .front_mean = 856, .back_mean = 856 };
+    for(int i = 0; i < BASELINE_WARMUP_WINDOWS; i++){
+        detect_step(detect, &quiet);
+    }
+    detect_window_t empty = { .n_blocks = 0 };
+    detect_step(detect, &empty);
+}
+
 static void test_constant_signal_never_trends(void){
     detect_t detect;
     detect_init(&detect);
+    prime(&detect);
 
     for(int i = 0; i < 300; i++){
         CHECK_EQ_INT(feed(&detect, QUIET_DETECTABLE), DETECT_IDLE);
@@ -25,6 +36,7 @@ static void test_constant_signal_never_trends(void){
 static void test_ramp_first_alert_at_window_79(void){
     detect_t detect;
     detect_init(&detect);
+    prime(&detect);
 
     for(uint32_t window = 1; window <= 120; window++){
         detect_state_t state = feed(&detect, (uint16_t)(1000 + 2 * (window - 1)));
@@ -43,6 +55,7 @@ static void test_ramp_first_alert_at_window_79(void){
 static void test_slow_ramp_never_alerts(void){
     detect_t detect;
     detect_init(&detect);
+    prime(&detect);
     for(uint32_t window = 0; window < 400; window++){
         CHECK_EQ_INT(feed(&detect, (uint16_t)(1024 + window / 5)), DETECT_IDLE);
     }
@@ -51,6 +64,7 @@ static void test_slow_ramp_never_alerts(void){
 static void test_falling_ramp_never_alerts(void){
     detect_t detect;
     detect_init(&detect);
+    prime(&detect);
     for(uint32_t window = 0; window < 300; window++){
         CHECK_EQ_INT(feed(&detect, (uint16_t)(1700 - 2 * window)), DETECT_IDLE);
     }
@@ -59,6 +73,7 @@ static void test_falling_ramp_never_alerts(void){
 static void test_ramp_below_min_detect_never_alerts(void){
     detect_t detect;
     detect_init(&detect);
+    prime(&detect);
     for(uint32_t window = 0; window < 100; window++){
         CHECK_EQ_INT(feed(&detect, (uint16_t)(800 + window)), DETECT_IDLE);
     }
@@ -67,6 +82,7 @@ static void test_ramp_below_min_detect_never_alerts(void){
 static void test_empty_window_clears_history(void){
     detect_t detect;
     detect_init(&detect);
+    prime(&detect);
     uint32_t window = 0;
     for(; window < 49; window++){
         feed(&detect, (uint16_t)(1000 + 2 * window));
@@ -82,6 +98,7 @@ static void test_empty_window_clears_history(void){
 static void test_absolute_rule_ignores_slope(void){
     detect_t detect;
     detect_init(&detect);
+    prime(&detect);
     for (uint32_t window = 1; window <= 60; window++){
         detect_state_t state = feed(&detect, (uint16_t)(4000 - 10 * window));
         if (window >= CONFIRM_WINDOWS){
@@ -93,6 +110,7 @@ static void test_absolute_rule_ignores_slope(void){
 static void test_noisy_ramp_still_alerts(void){
     detect_t detect;
     detect_init(&detect);
+    prime(&detect);
     uint32_t first_alert = 0;
     for (uint32_t window = 1; window <= 150 && first_alert == 0; window++){
         int noise = (window % 2) ? 3 : -3;
@@ -108,6 +126,7 @@ static void test_init_from_garbage_resets_history(void){
     detect_t detect;
     memset(&detect, 0xA5, sizeof detect);
     detect_init(&detect);
+    prime(&detect);
     for (uint32_t window = 1; window <= 50; window++) {
         detect_state_t state = feed(&detect, (uint16_t)(1000 + 2 * (int)(window - 1)));
         CHECK_EQ_INT(state, window < SLOPE_WINDOWS ? DETECT_IDLE : DETECT_WATCH);

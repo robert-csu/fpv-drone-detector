@@ -23,7 +23,7 @@ int main(void){
         detect_init(&control);
 
         for(uint32_t w = 0; w < WINDOWS_PER_CASE; w++){
-            detect_window_t window = traffic_window(&traffic, duty, fixed_on, dbm10_to_counts(level), FLOOR_COUNTS, w * 100u);
+            detect_window_t window = traffic_window(&traffic, duty, fixed_on, dbm10_to_counts(level), FLOOR_COUNTS, detect_duty_threshold(&gated.front), w * 100u);
             detect_window_t ungated = window;
             ungated.front_gap_permille = 0;
             ungated.back_gap_permille = 0;

@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "config.h"
+#include "baseline.h"
 
 typedef enum{
     DETECT_IDLE = 0,
@@ -22,16 +23,26 @@ typedef struct{
 } detect_window_t;
 
 typedef struct{
-    detect_state_t state;
-    uint32_t qualifying;
+    baseline_t baseline;
     int16_t history[SLOPE_WINDOWS];
     uint32_t history_n;
+} sector_t;
+
+typedef struct{
+    detect_state_t state;
+    uint32_t qualifying;
+    sector_t front;
+    sector_t back;
 } detect_t;
+
 
 void detect_init(detect_t *detect);
 
 detect_state_t detect_step(detect_t *detect, const detect_window_t *window);
 
 const char *detect_state_name(detect_state_t state);
+
+uint16_t detect_duty_threshold(const sector_t *sector);
+
 
 #endif

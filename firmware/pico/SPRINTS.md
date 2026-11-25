@@ -15,8 +15,8 @@ IDs (S1.1, R1, ...): `tests/scenarios/SCENARIOS.md`.
 | 1 Strong continuous signal | **done**, committed | open: coverage not measured, `tests/TRACE.md` not written |
 | 2 Rising trend | **done** | the 16 s target is not met in simulation (13.1 s at 40 m/s); see Sprint 2 |
 | 3 Reject Wi-Fi (duty gate) | **done** | the gate stops 60% and 90% duty at -10 dBm and rising bursty traffic; the real limit is above 95% duty; see Sprint 3 |
-| 4a Baseline tracking | next | |
-| 4b Learn away static sources | to do | |
+| 4a Baseline tracking | **done** | per-sector baselines; drift and 6 dB mismatch stay within 1 s; see Sprint 4a |
+| 4b Learn away static sources | next (may slip behind Sprint 8) | |
 | 5 to 16 | to do | |
 
 ## Decisions (2026-11-24)
@@ -123,7 +123,7 @@ IDLE. Everything later plugs into it.
 **Findings:** (1) a block mean averages bursts with gaps, so a bursty source's level is diluted; the gate only does real work at high duty or on rising traffic, which is why S2.8 uses 60% duty. (2) The real limit is above 95% duty: 97% passes the gate. The 90% saturated case is stopped, so it is not a known limit as first planned. (3) The step to a moderate continuous level (S2.7) still alerts, at window 90 for a step at 61: it is continuous, so the gate cannot help. (4) The swap-symmetry test found a real asymmetry: with equal means and different gaps the detector used the back sector's gap, so swapping the sectors changed the result. Fixed: on a tie it uses the more continuous (smaller) gap, which errs towards alerting. (5) Mutation checks in a scratch copy caught four deliberate breaks (gate bypassed, `<` for `<=`, wrong sector's gap, tie-break removed); the tie-break one is caught only by the metamorphic test.
 **Risk carried forward:** a real drone link bursty enough to exceed the 5% gap is missed by the gate; it needs a borrowed digital-link recording (TESTING.md Phase 2.4), Sprint 16.
 
-## Sprint 4a: Follow the noise floor (baseline tracking)
+## Sprint 4a: Follow the noise floor (baseline tracking) — DONE
 **Goal:** temperature and slow drift don't cause alerts or hide real signals; the fixed placeholders become baseline-relative.
 **Stories:** US-1, US-2 robustness.
 **Scenarios:** R1, R2, S2.3 (beacons must not pull the baseline).
@@ -134,6 +134,11 @@ IDLE. Everything later plugs into it.
 - Green: slow asymmetric tracker; margins relative to the baseline.
 - Harden: soak 48 h simulated: the baseline never overflows or wedges; metamorphic: adding a constant dB offset to a sector plus the same offset to its baseline gives identical decisions (for the relative rules).
 **Done when:** R1 and R2 pass and all earlier scenarios still pass with baseline tracking switched on.
+**As built:** `core/baseline.[ch]` (1 s warm-up mean, rises at most 1.2 dB/min, falls at most 1 dB/s, milli-dB resolution). **Design change: each sector is judged on its own** (own baseline, level history and gap) and either may qualify; the louder-sector selection and its tie-break are gone. The trend rule needs `baseline + MIN_DETECT_MARGIN_DBM10` (2.4 dB). The baseline is frozen during WATCH and ALERT once warmed up. `detect_duty_threshold()` = baseline + 1.2 dB, capped at -36 dBm; `dbm10_to_adc()` added to `calib`. Constants all TBD. Two unreachable guards removed from `trend.c`.
+**Test changes made on purpose:** tests that started with a signal above the floor are now primed with 1 s of floor (otherwise "never alerts" tests would pass for the wrong reason); the dive scenario starts at 3000 m so a strong drone is below the floor at power-on; the empty-window reset property keeps the baselines.
+**Results (simulation):** with the back board reading 6 dB high, a dive seen by the front gave 6.3 s with the louder-sector design and 12.8 s judged per sector. Drift of ±5 dB over 30 min and 6 dB mismatch stay within 1 s of the 13.0 s no-drift case, with no false WATCH. A 48 h simulated soak alerts on 48/48 dives with 0 ALERT windows outside them.
+**Findings:** (1) a bug in the first version: next to a strong source the detector went to WATCH on the first window and the baseline never finished warming up; the warm-up now runs regardless of state. (2) Without the cap, a source present at power-on pushes the duty threshold above itself and never alerts. (3) Ambient Wi-Fi now costs range: the dive over 50% duty Wi-Fi (S2.6) went from 14.9 s to 9.1 s, because the drone has to stand out above that sector's ambient (the old figure beat the no-Wi-Fi case only because the bursts pushed the level over a fixed minimum). Guard: at least 7 s. (4) A rise of the noise floor alone (+5 dB) cuts the warning from 13.0 s to 5.9 s: a physical limit, recorded. (5) Baselines cost about 0.3 s on the plain 500 mW dive.
+**Not done:** "beacons must not move the baseline" (S2.3) has no dedicated check; real drift rates and floor behaviour need the boards.
 
 ## Sprint 4b: Learn away static sources (conditional)
 **Goal:** a camera or link that was already there stops alerting, without silencing a drone. No buttons: learning is automatic and conditional.

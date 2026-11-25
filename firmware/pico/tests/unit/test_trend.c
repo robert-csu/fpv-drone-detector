@@ -82,6 +82,15 @@ static void test_not_enough_points(void){
     CHECK_EQ_INT(slope, 1234);
 }
 
+static void test_null_pointers_are_rejected(void){
+    int16_t y[2] = { 0, 10 };
+    int32_t s = 1234;
+    CHECK_EQ_INT(ls_slope_mdb_per_s(NULL, 2, &s), 0);
+    CHECK_EQ_INT(ls_slope_mdb_per_s(y, 2, NULL), 0);
+    CHECK_EQ_INT(s, 1234);
+}
+
+
 int main(void){
     test_constant();
     test_ramp_plus_1();
@@ -93,5 +102,6 @@ int main(void){
     test_shift_invariance();
     test_scaling();
     test_not_enough_points();
+    test_null_pointers_are_rejected();
     return harness_exit();
 }

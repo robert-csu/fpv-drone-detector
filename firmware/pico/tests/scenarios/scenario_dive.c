@@ -9,7 +9,7 @@
 #include <stdio.h>
 
 #define FLOOR_COUNTS 856
-#define START_RANGE_M 1500.0
+#define START_RANGE_M 3000.0
 #define WINDOW_S 0.1
 
 typedef struct{

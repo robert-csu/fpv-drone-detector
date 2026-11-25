@@ -32,7 +32,7 @@ static outcome_t run_steady(unsigned duty_permille, uint32_t fixed_on, int level
     detect_init(&control);
 
     for(uint32_t w = 1; w <= n_windows; w++){
-        detect_window_t window = traffic_window(&traffic, duty_permille, fixed_on, dbm10_to_counts(level_dbm10), FLOOR_COUNTS, (w - 1) * 100u);
+        detect_window_t window = traffic_window(&traffic, duty_permille, fixed_on, dbm10_to_counts(level_dbm10), FLOOR_COUNTS, detect_duty_threshold(&gated.front), (w - 1) * 100u);
         feed_both(&gated, &control, &window, w, &outcome);
     }
     return outcome;
@@ -81,7 +81,7 @@ static void test_rising_bursty_traffic(void){
     for(uint32_t w = 1; w <= 300; w++){
         uint32_t ramp = w < 200 ? w : 200;
         int level = -450 + (int)(200 * ramp / 200); // -45 dBm up to -25 dBm
-        detect_window_t window = traffic_window(&traffic, 500, 0, dbm10_to_counts(level), FLOOR_COUNTS, (w - 1) * 100u);
+        detect_window_t window = traffic_window(&traffic, 500, 0, dbm10_to_counts(level), FLOOR_COUNTS, detect_duty_threshold(&gated.front), (w - 1) * 100u);
         feed_both(&gated, &control, &window, w, &outcome);
     }
     report("S2.4 rising bursty, 50% duty", outcome);
@@ -119,12 +119,13 @@ static void test_bursts_over_a_dive(void){
         double level = -52.0 - 20.0 * log10(range / 800.0);
         uint16_t carrier = dbm10_to_counts((int)(level * 10.0));
         if(carrier < FLOOR_COUNTS) carrier = FLOOR_COUNTS;
-        detect_window_t window = traffic_window(&traffic, 500, 0, dbm10_to_counts(-450), carrier, (w - 1) * 100u);
+        detect_window_t window = traffic_window(&traffic, 500, 0, dbm10_to_counts(-450), carrier, detect_duty_threshold(&gated.front), (w - 1) * 100u);
         feed_both(&gated, &control, &window, w, &outcome);
     }
     double gated_range = outcome.gated_alert ? 1500.0 - 4.0 * (double)(outcome.gated_alert - 1) : 0.0;
     printf("%-34s gated alert at window %u (%.0f m, %.1f s warning); control at window %u\n", "S2.6 bursts over a 500 mW dive", (unsigned)outcome.gated_alert, gated_range, gated_range / 40.0, (unsigned)outcome.control_alert);
     CHECK(outcome.gated_alert != 0); // the dive is still detected through the Wi-Fi
+    CHECK(gated_range / 40.0 >= 7.0);
 }
 
 int main(void){

@@ -25,4 +25,12 @@ ESTIMATE FROM DATASHEET | CHECK TESTING.md
 
 #define GAP_MAX_PERMILLE 50 // largest gap that still counts as continuous
 #define DUTY_THRESHOLD_COUNTS 900 // samples above this are "on"
+
+#define BASELINE_WARMUP_WINDOWS 10       // 1 s of windows to initialize the ambient estimate: TBD
+#define BASELINE_UP_MDB_PER_WINDOW 2     // rises at most 1.2 dB per minute: TBD
+#define BASELINE_DOWN_MDB_PER_WINDOW 100 // falls at most 1 dB per second: TBD
+#define MIN_DETECT_MARGIN_DBM10 24 // trend rule floor: baseline + 2.4 dB: TBD
+#define DUTY_MARGIN_DBM10 12            // duty threshold = baseline + 1.2 dB: TBD
+#define DUTY_THRESHOLD_MAX_DBM10 (-360) // never higher, so a strong signal always counts as "on": TBD
+
 #endif
