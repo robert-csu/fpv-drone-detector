@@ -4,20 +4,21 @@ CFLAGS = -std=c17 -Wall -Wextra -Werror -Wconversion -Wshadow -Wpedantic -fsanit
 CORE_SRC = $(wildcard core/*.c)
 UNIT_BIN = $(patsubst tests/unit/%.c,$(BUILD)/%,$(wildcard tests/unit/test_*.c))
 SCENARIO_BIN = $(patsubst tests/scenarios/%.c,$(BUILD)/%,$(wildcard tests/scenarios/scenario_*.c))
+HEADERS = $(wildcard core/*.h tests/*.h)
 
 $(BUILD)/selftest_%: tests/selftest/%.c tests/harness.h
 	mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) $< -o $@
 
-$(BUILD)/test_%: tests/unit/test_%.c $(CORE_SRC) tests/harness.h
+$(BUILD)/test_%: tests/unit/test_%.c $(CORE_SRC) tests/harness.h $(HEADERS)
 	mkdir -p $(BUILD)
-	$(CC) $(CFLAGS) $< $(CORE_SRC) -o $@
+	$(CC) $(CFLAGS) $< $(CORE_SRC) -lm -o $@
 
-$(BUILD)/replay: tools/replay.c $(CORE_SRC)
+$(BUILD)/replay: tools/replay.c $(CORE_SRC) $(HEADERS)
 	mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) tools/replay.c $(CORE_SRC) -o $@
 
-$(BUILD)/scenario_%: tests/scenarios/scenario_%.c $(CORE_SRC) tests/harness.h
+$(BUILD)/scenario_%: tests/scenarios/scenario_%.c $(CORE_SRC) tests/harness.h $(HEADERS)
 	mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) $< $(CORE_SRC) -lm -o $@
 

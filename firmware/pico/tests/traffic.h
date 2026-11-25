@@ -2,6 +2,7 @@
 #define TRAFFIC_H
 
 #include "rng.h"
+#include "power.h"
 #include "../core/detect.h"
 #include "../core/features.h"
 #include "../core/config.h"
@@ -38,7 +39,7 @@ static inline void fill_block(uint16_t *buf, traffic_t *traffic, unsigned duty_p
             }
         }
         traffic->left--;
-        buf[i] = (uint16_t)((traffic->on && on_counts > base_counts ? on_counts : base_counts) + (int)(rng() % 5) - 2);
+        buf[i] = (uint16_t)((traffic->on ? add_counts(base_counts, on_counts) : base_counts) + (int)(rng() % 5) - 2);
     }
 }
 
