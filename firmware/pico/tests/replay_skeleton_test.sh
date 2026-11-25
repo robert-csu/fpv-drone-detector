@@ -105,6 +105,14 @@ expect_reject "negative gap"              '0,1,2,-1,0'
 expect_reject "front gap too large"       '0,1,2,1001,0'
 expect_reject "back gap too large"        '0,1,2,0,1001'
 
+expect_output "quiet level under bursts"  '0,2000,856,500,0,1800,0,10\n'   '0,WATCH'
+expect_output "no quiet level"            '0,2000,856,500,0,0,0,10\n'      '0,IDLE'
+expect_output "dropped window"            '0,1714,1714,0,0,0,0,0\n'        '0,IDLE'
+expect_reject "seven fields"              '0,1,2,3,4,5,6'
+expect_reject "nine fields"               '0,1,2,0,0,0,0,10,1'
+expect_reject "quiet too large"           '0,1,2,0,0,70000,0,10'
+expect_reject "too many blocks"           '0,1,2,0,0,0,0,11'
+
 # 30 loud windows: continuous alerts at the 30th, bursty never does
 out=$(stream_gap 30 1714 1714 0 0 | "$replay" 2>&1)
 [ "$(printf '%s\n' "$out" | sed -n '30p')" = "2900,ALERT" ] || note "continuous 5-field stream should ALERT at window 30"

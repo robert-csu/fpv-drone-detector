@@ -1,4 +1,5 @@
 #include "window.h"
+#include <string.h>
 
 void window_split(const uint16_t *interleaved, size_t n_pairs, uint16_t *front, uint16_t *back){
     for(size_t i = 0; i < n_pairs; i++){
