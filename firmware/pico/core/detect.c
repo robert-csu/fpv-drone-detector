@@ -53,6 +53,8 @@ void detect_init(detect_t *detect){
     detect->qualifying = 0;
     sector_init(&detect->front);
     sector_init(&detect->back);
+    sector_init(&detect->front_quiet);
+    sector_init(&detect->back_quiet);
 }
 
 
@@ -62,12 +64,23 @@ detect_state_t detect_step(detect_t *detect, const detect_window_t *window){
     if(window->n_blocks == 0){
         detect->front.history_n = 0;
         detect->back.history_n = 0;
+        detect->front_quiet.history_n = 0;
+        detect->back_quiet.history_n = 0;
     }
     else{
         int learn = detect->state == DETECT_IDLE;
         int front = sector_qualifies(&detect->front, window->front_mean, window->front_gap_permille, learn);
         int back = sector_qualifies(&detect->back, window->back_mean, window->back_gap_permille, learn);
-        qualifies = front || back;
+        int front_quiet = 0;
+        int back_quiet = 0;
+        // between bursts there is no gap to check, and 0 means not measured
+        if(window->front_quiet != 0){
+            front_quiet = sector_qualifies(&detect->front_quiet, window->front_quiet, 0, learn);
+        }
+        if(window->back_quiet != 0){
+            back_quiet = sector_qualifies(&detect->back_quiet, window->back_quiet, 0, learn);
+        }
+        qualifies = front || back || front_quiet || back_quiet;
     }
 
     if(qualifies){
@@ -88,7 +101,7 @@ detect_state_t detect_step(detect_t *detect, const detect_window_t *window){
     else {
         detect->state = DETECT_ALERT;
     }
-    
+
     return detect->state;
 }
 

@@ -33,4 +33,8 @@ ESTIMATE FROM DATASHEET | CHECK TESTING.md
 #define DUTY_MARGIN_DBM10 12            // duty threshold = baseline + 1.2 dB: TBD
 #define DUTY_THRESHOLD_MAX_DBM10 (-360) // never higher, so a strong signal always counts as "on": TBD
 
+#define QUIET_PERMILLE 50  // the quiet level is the 5th percentile of a window: TBD
+#define HIST_SHIFT 2       // 4 ADC counts (about 0.1 dB) per bin
+#define HIST_BINS ((ADC_MAX_COUNTS + 1) >> HIST_SHIFT)
+
 #endif

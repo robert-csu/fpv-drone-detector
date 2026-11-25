@@ -16,8 +16,8 @@ IDs (S1.1, R1, ...): `tests/scenarios/SCENARIOS.md`.
 | 2 Rising trend | **done** | the 16 s target is not met in simulation (13.1 s at 40 m/s); see Sprint 2 |
 | 3 Reject Wi-Fi (duty gate) | **done** | the gate stops 60% and 90% duty at -10 dBm and rising bursty traffic; the real limit is above 95% duty; see Sprint 3 |
 | 4a Baseline tracking | **done** | per-sector baselines; drift and 6 dB mismatch stay within 1 s; see Sprint 4a |
-| 4b Signals add (test model) | next | |
-| 4c Quiet level between bursts | to do | prototyped in simulation |
+| 4b Signals add (test model) | **done** | 500 mW dive 12.8 s -> 15.5 s from the model alone; see Sprint 4b |
+| 4c Quiet level between bursts | next | prototyped in simulation |
 | 4d 75% gate for rising signals | to do | swept 60% to 95% in simulation |
 | 4e Evidence counter | to do | prototyped in simulation |
 | 4f Wobble margin | to do | prototyped in simulation |
@@ -166,14 +166,28 @@ IDLE. Everything later plugs into it.
 **Findings:** (1) a bug in the first version: next to a strong source the detector went to WATCH on the first window and the baseline never finished warming up; the warm-up now runs regardless of state. (2) Without the cap, a source present at power-on pushes the duty threshold above itself and never alerts. (3) Ambient Wi-Fi now costs range: the dive over 50% duty Wi-Fi (S2.6) went from 14.9 s to 9.1 s, because the drone has to stand out above that sector's ambient (the old figure beat the no-Wi-Fi case only because the bursts pushed the level over a fixed minimum). Guard: at least 7 s. (4) A rise of the noise floor alone (+5 dB) cuts the warning from 13.0 s to 5.9 s: a physical limit, recorded. (5) Baselines cost about 0.3 s on the plain 500 mW dive.
 **Not done:** "beacons must not move the baseline" (S2.3) has no dedicated check; real drift rates and floor behaviour need the boards.
 
-## Sprint 4b: Signals add (test model)
+## Sprint 4b: Signals add (test model) — DONE
 **Goal:** the synthetic tests add powers (floor, drone, camera, Wi-Fi) instead of keeping the strongest.
-**Why first:** `scenario_dive`, `traffic.h` and `scenario_drift` take the maximum, which is not how RF behaves. Judging new features against it would be judging them against a known error.
+**Why first:** the old scenarios took the maximum, which is not how RF behaves. Judging new features against it would be judging them against a known error.
 **TDD**
-- Red (unit): the test helper that combines levels: equal powers give +3 dB, a signal 10 dB below adds about 0.4 dB, order does not matter, the floor alone is unchanged.
-- Green: use it in the scenario generators; update the recorded numbers and guards in `USER_STORIES.md` and `SCENARIOS.md`.
-**Expected (prototype):** the 500 mW dive moves from 12.8 s to about 16.1 s. **This is a change of model, not of the detector, and does not show the 16 s target is met:** whether signals add on top of the 0.69 V floor must be measured on the boards.
-**Done when:** all tests pass with the new model and every changed number is listed.
+- Red (unit): the test helper that combines levels: equal powers give +3 dB, a signal 10 dB below adds about 0.4 dB, order does not matter, a very weak signal changes nothing.
+- Green: use it in the scenario generators; record the changed numbers.
+**As built:** `tests/power.h` (`add_dbm()`, `add_counts()`; 0 counts means "no source"), `tests/unit/test_power.c`; used by `traffic.h`, `scenario_dive.c`, `scenario_drift.c` and the dive in `scenario_wifi.c`. The `Makefile` links `-lm` for unit tests and rebuilds when a header changes. Nothing in `core/` changed.
+**Test change made on purpose:** the R2 drift cases (one sector sees the dive) are now compared with a one-sector run without drift, not the two-sector run. Two sectors get two chances, which now matters (16.9 s against 16.2 s). The 1 s tolerance is unchanged.
+**Results (simulation, not measurement; same detector, only the model differs):**
+
+| Case | Strongest wins | Powers add |
+|---|---|---|
+| 500 mW dive, 40 m/s | 12.8 s | 15.5 s |
+| 500 mW dive, 30 and 20 m/s | 18.1 and 28.4 s | 20.4 and 29.1 s |
+| 10 dB stronger | 45.9 s | 35.3 s |
+| 10 dB weaker | 2.1 s | 3.8 s |
+| back sector only, front sector only | 12.9 and 12.8 s | 15.6 and 15.7 s |
+| 2 dB fading | 10.2 s | 12.8 s |
+| over 50% Wi-Fi (S2.6) | 9.1 s | 8.8 s |
+| floor alone +5 dB | 5.9 s | 8.6 s |
+
+**Findings:** (1) not everything improved: a strong distant drone now rises out of the floor gradually, so its slope passes the threshold later. (2) **The 16 s target is still not met** (15.5 s), and the model itself is unverified: whether signals add on top of the 0.69 V floor must be measured on the boards. (3) The prototype figures quoted in Sprints 4c to 4f came from a separate scratch simulation (16.1 s for this dive) and will not match the repo tests exactly.
 
 ## Sprint 4c: Quiet level between bursts
 **Goal:** Wi-Fi stops costing warning time.
@@ -383,8 +397,8 @@ IDLE. Everything later plugs into it.
 
 ## Ordering, dependencies, and the cut line
 ```
-done: S0 S1 S2 S3 S4a
-next: S4b -> S4c -> S4d -> S4e -> S4f -> S5 -> S7 -> S8 -> S6 -> S9
+done: S0 S1 S2 S3 S4a S4b
+next: S4c -> S4d -> S4e -> S4f -> S5 -> S7 -> S8 -> S6 -> S9
 then: S14 -> S15 -> S16        (S10 to S13 can slot in when there is time)
 ```
 - Hardware gates: S14 needs `cmake` and the ARM toolchain installed; S15 needs the Pico; S16 needs the Pico and the RF boards.
