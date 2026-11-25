@@ -1,6 +1,6 @@
 # Pico W firmware: user stories
 
-Updated 2026-11-24 after Sprints 0 to 2 and the Sprint 3 design decisions.
+Updated 2026-11-25; simulated numbers are as of Sprint 4b.
 Every test (unit, scenario, property, ...) names the story it covers (`US-n`);
 `tests/TRACE.md` (not yet written) shows any story with no test. Numbers come
 from CLAUDE.md, DESIGN.md and TESTING.md; anything marked **[TBD]** is a
@@ -33,21 +33,21 @@ is being treated as possibly ambient (US-13).
 - Given a continuous 5.8 GHz signal whose power rises steadily (a dive)
 - Then state reaches ALERT within the confirm window (3 s) once the trend rule qualifies (5 s of history, level above `MIN_DETECT_DBM10`, slope above `SLOPE_MIN_MDB_PER_S`) [all TBD]
 - **Design target:** >= 16 s of warning for a 500 mW drone at 40 m/s (800 m)
-- **Measured in simulation (Sprint 4a, per-sector baselines, dive starting at 3000 m).** Model: free-space loss, flat floor at 0.69 V, placeholder thresholds, not a measurement.
+- **Simulated (Sprint 4b, per-sector baselines, dive starting at 3000 m).** Model: free-space loss, signal power added to a flat floor at 0.69 V, placeholder thresholds. Not a measurement.
 
 | Case | Alert range | Warning |
 |---|---|---|
-| 500 mW, 40 m/s | 512 m | 12.8 s |
-| 500 mW, 30 m/s | 543 m | 18.1 s |
-| 500 mW, 20 m/s | 568 m | 28.4 s |
-| 10 dB stronger, 40 m/s | 1836 m | 45.9 s |
-| 10 dB weaker, 40 m/s | 84 m | 2.1 s |
-| 500 mW, 40 m/s, 2 dB fading | 408 m | 10.2 s |
+| 500 mW, 40 m/s | 620 m | 15.5 s |
+| 500 mW, 30 m/s | 612 m | 20.4 s |
+| 500 mW, 20 m/s | 582 m | 29.1 s |
+| 10 dB stronger, 40 m/s | 1412 m | 35.3 s |
+| 10 dB weaker, 40 m/s | 152 m | 3.8 s |
+| 500 mW, 40 m/s, 2 dB fading | 512 m | 12.8 s |
 
-- With 50% duty Wi-Fi at -45 dBm around the wearer the 40 m/s warning falls to 9.1 s.
+- With 50% duty Wi-Fi at -45 dBm around the wearer the 40 m/s warning falls to 8.8 s.
 - **The 16 s target is not met in simulation for 500 mW at 40 m/s.** Reported, not hidden (DESIGN.md already expects 0 dB margin at 800 m). Real numbers come from Sprint 16.
 - Sprint 1's absolute-level rule alone never alerts in time on such a dive: it reaches -30 dBm at about 64 m, and the 3 s confirm needs about 120 m of travel.
-- The regression guards in `scenario_dive.c` sit just under the simulated values, not at the target.
+- Regression guards are set in `scenario_dive.c`; they are not the design target.
 
 ### US-2 Don't alarm me for ambient Wi-Fi
 - Given bursty traffic (duty cycle 5, 20, 50, 90%) at any level up to saturation

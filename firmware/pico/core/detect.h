@@ -20,6 +20,8 @@ typedef struct{
     uint16_t back_mean; // window mean, ADC counts, back sector
     uint16_t front_gap_permille;
     uint16_t back_gap_permille;
+    uint16_t front_quiet; // level between bursts, ADC counts, 0 = not measured
+    uint16_t back_quiet;
 } detect_window_t;
 
 typedef struct{
@@ -33,6 +35,8 @@ typedef struct{
     uint32_t qualifying;
     sector_t front;
     sector_t back;
+    sector_t front_quiet; // the same rules, fed the quiet level
+    sector_t back_quiet;
 } detect_t;
 
 

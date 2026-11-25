@@ -1,6 +1,6 @@
 # Scenario specs
 
-Updated 2026-11-24. Each scenario is a synthetic stream (labeled `SYNTH`) fed to
+Updated 2026-11-25. Each scenario is a synthetic stream (labeled `SYNTH`) fed to
 the detector core at the 100 ms window rate, with expected outcomes. They are
 written here first; when a sprint starts, its rows become C files named
 `scenario_*.c` in this directory, mapped to `US-n` in `../TRACE.md` (not yet
@@ -9,7 +9,8 @@ written).
 Common setup: sample at 10 ms blocks; noise floor ≈ 0.69 V (RF_BOARD.md) with
 ~2 LSB (12-bit) noise; gyro bias calibrated in the first 1 s; seeds fixed so
 every run is reproducible. "Level" is dBm at the detector input via
-`P = V/0.0309 - 74.7`. Times are from stream start. Units: window = 100 ms.
+`P = V/0.0309 - 74.7`. Sources and the floor combine by adding powers
+(`../power.h`, Sprint 4b). Times are from stream start. Units: window = 100 ms.
 
 Legend: **A** = reaches ALERT, **¬A** = never reaches ALERT, **D** = DEGRADED.
 
@@ -30,6 +31,7 @@ Legend: **A** = reaches ALERT, **¬A** = never reaches ALERT, **D** = DEGRADED.
 | `scenario_drift.c` | R1 and R2: ±5 dB drift over 30 min and 6 dB board mismatch, compared with no drift |
 | `scenario_soak.c` | 48 simulated hours with drift, bursts, empty windows, a wrapping timestamp and hourly dives |
 | `scenario_power_on.c` | powering on next to a strong source, and a drone rising over a moderate one |
+| `tests/unit/test_power.c` | the test helper that adds signal powers |
 | `tests/unit/test_baseline.c`, `test_detect_baseline.c`, `test_duty_threshold.c`, `test_detect_offset.c` | the baseline tracker, its use in the detector, the duty threshold, and the level-offset property |
 
 Everything else below is not built yet.
@@ -38,10 +40,10 @@ Everything else below is not built yet.
 | ID | Stream | Expect |
 |---|---|---|
 | S1.1 | Continuous carrier, level ramps -55 -> -15 dBm over 20 s (steady dive), no IMU motion | A; first ALERT <= 3 s after the trend rule qualifies. **Partly covered** (see Status). |
-| S1.2 | Dive from 3000 m at 40, 30 and 20 m/s, 500 mW (-52 dBm at 800 m); level `= P800 - 20·log10(d/800)` | A. **Measured (Sprint 4a): 12.8 s, 18.1 s, 28.4 s of warning** at 40, 30, 20 m/s. Guards in the test: >= 10, 14, 22 s. The 16 s design target is **not met** at 40 m/s in simulation. |
-| S1.3 | Same dive 10 dB stronger and 10 dB weaker | A. **Measured (Sprint 4a): 45.9 s and 2.1 s.** Guards >= 22 s and 1.5 s. (The stronger case rose from 29.7 s because the dive now starts at 3000 m.) Information about range, not a pass/fail on the target. |
-| S1.4 | Dive with 2 dB uniform fading (multipath) | A. **Measured (Sprint 4a): 10.2 s** (versus 12.8 s without fading). Guard >= 7 s. |
-| S1.5 | Signal arrives only in the back sector, then only in the front | A (non-directional alert). **Measured (Sprint 4a): 12.9 s back only, 12.8 s front only.** |
+| S1.2 | Dive from 3000 m at 40, 30 and 20 m/s, 500 mW (-52 dBm at 800 m); level `= P800 - 20·log10(d/800)`, added to the floor | A. **Simulated (Sprint 4b): 15.5 s, 20.4 s, 29.1 s of warning** at 40, 30, 20 m/s. Guards: see the test. The 16 s design target is **not met** at 40 m/s in simulation. |
+| S1.3 | Same dive 10 dB stronger and 10 dB weaker | A. **Simulated (Sprint 4b): 35.3 s and 3.8 s.** (The stronger case fell from 45.9 s: it now rises out of the floor gradually.) Information about range, not a pass/fail on the target. |
+| S1.4 | Dive with 2 dB uniform fading (multipath) | A. **Simulated (Sprint 4b): 12.8 s** (versus 15.5 s without fading). |
+| S1.5 | Signal arrives only in the back sector, then only in the front | A (non-directional alert). **Simulated (Sprint 4b): 15.6 s back only, 15.7 s front only.** |
 | S1.6 | Signal never rises above floor + margin | ¬A (sensitivity limit is respected, no hallucinated alert) |
 
 ## US-2 No false alarms from Wi-Fi
@@ -54,7 +56,7 @@ Decision 2026-11-24: the duty gate applies to both the trend rule and the absolu
 | S2.3 | Beacon-only (100 ms period, 0.3 ms bursts) | ¬A. **Built.** "Does not move the baseline" belongs to Sprint 4a. |
 | S2.4 | Wi-Fi bursts that slowly rise 20 dB over 20 s (walking toward a router) | ¬A (rising but bursty: duty below the gate). **Built; the no-gate control alerts**, so the gate is what stops it. |
 | S2.5 | *Moved to US-13 (S13.1).* A static strong continuous source is now a learning scenario. | |
-| S2.6 | Wi-Fi bursts overlapping a weak rising continuous carrier | A. **Built, passes. Sprint 4a: a 500 mW dive over 50% duty Wi-Fi at -45 dBm alerts at about 364 m, 9.1 s of warning** (14.9 s before baselines; 12.8 s with no Wi-Fi): the Wi-Fi is part of the sector's ambient, so the drone must stand out above it. Guard >= 7 s. Model note: a power sum is approximated by a max. |
+| S2.6 | Wi-Fi bursts overlapping a weak rising continuous carrier | A. **Built, passes. Sprint 4b: a 500 mW dive over 50% duty Wi-Fi at -45 dBm alerts at about 352 m, 8.8 s of warning** (15.5 s with no Wi-Fi): the Wi-Fi is part of the sector's ambient, so the drone must stand out above it. Guard >= 7 s. |
 | S2.7 | **Step to a moderate continuous level** (floor, then a constant -46 dBm): a source switching on | **Known behavior, built and asserted (alerts within 5 s of the step); unchanged by Sprint 3:** alerts about 3 s after the step (window 90 for a step at window 61), then clears once the step leaves the 5 s history. Continuous, so the duty gate does not change it; it is indistinguishable from a drone appearing. Recorded, not "fixed". |
 | S2.8 | A loud (-10 dBm) **bursty** source at 60% duty: a router next to the wearer. Block means average bursts with gaps, so the window level is about -27 dBm, above the alert level (at 50% it is -31 dBm, just below); without the gate the absolute rule fires. (At 20% duty the mean is about -44 dBm and nothing fires with or without the gate, so that case proves nothing.) | ¬A (this is what gating the absolute-level rule buys) |
 
@@ -136,8 +138,8 @@ Decision 2026-11-24. Thresholds `LEARN_MINUTES`, `BASELINE_BAND_DB`, `BASELINE_M
 ## Robustness extras (supporting US-1..US-5, from the adversarial list)
 | ID | Stream | Expect |
 |---|---|---|
-| R1 | Floor drifts +/-5 dB over 30 min (temperature) | baseline follows; no ALERT; S1.1 still A at the end of drift. **Built** (`scenario_drift.c`): 12.9 s and 12.8 s against 13.0 s, no false WATCH. A floor-only rise of 5 dB gives 5.9 s (recorded limit). |
-| R2 | Sector gain mismatch up to 6 dB | S3.* still ¬A; S1.* still A. **Built for the dive** (`scenario_drift.c`): within 0.1 s of matched boards. The turning cases (S3) are not built yet. |
+| R1 | Floor drifts +/-5 dB over 30 min (temperature) | baseline follows; no ALERT; S1.1 still A at the end of drift. **Built** (`scenario_drift.c`): 17.0 s and 16.5 s against 16.9 s, no false WATCH. A floor-only rise of 5 dB gives 8.6 s (recorded limit). |
+| R2 | Sector gain mismatch up to 6 dB | S3.* still ¬A; S1.* still A. **Built for the dive** (`scenario_drift.c`): 16.5, 16.9 and 15.9 s against 16.2 s for one matched sector. The turning cases (S3) are not built yet. |
 | R3 | Narrow (1-3 window) dropouts inside a continuous dive | still A |
 | R4 | ADC DC offset +/- 20 LSB | no ALERT from offset alone. **Built** (`scenario_adc_offset.c`). |
 | R5 | Timestamp jumps backward / u32 wrap | no crash; windows near the jump invalid |

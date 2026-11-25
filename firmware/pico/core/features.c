@@ -1,6 +1,8 @@
 #include "features.h"
 #include "config.h"
 
+#include <string.h>
+
 void block_stats(const uint16_t *samples, size_t n_samples, uint16_t threshold, block_stats_t *stats) {
     if(n_samples == 0) {
         stats->mean = 0;
@@ -60,4 +62,40 @@ uint16_t window_gap_permille(const block_stats_t *blocks, size_t n_blocks, size_
     }
 
     return (uint16_t)((gaps * 1000 + total / 2) / total);
+}
+
+void hist_clear(level_hist_t *hist){
+    memset(hist, 0, sizeof(*hist));
+}
+
+void hist_add(level_hist_t *hist, const uint16_t *samples, size_t n_samples){
+    for(size_t i = 0; i < n_samples; i++){
+        uint32_t v = samples[i];
+        if(v > ADC_MAX_COUNTS){
+            v = ADC_MAX_COUNTS;
+        }
+        if(hist->bins[v >> HIST_SHIFT] < UINT16_MAX){
+            hist->bins[v >> HIST_SHIFT]++;
+            hist->total++;
+        }
+    }
+
+}
+
+uint16_t hist_percentile(const level_hist_t *hist, uint16_t permille){
+    if(hist->total == 0){
+        return 0;
+    }
+    uint64_t need = ((uint64_t)hist->total * permille + 999) / 1000; // round up
+    if(need == 0){
+        need = 1;
+    }
+    uint64_t count = 0;
+    for(uint32_t bin = 0; bin < HIST_BINS; bin++){
+        count += hist->bins[bin];
+        if(count >= need){
+            return (uint16_t)(bin << HIST_SHIFT);
+        }
+    }
+    return (uint16_t)((HIST_BINS - 1) << HIST_SHIFT);
 }
