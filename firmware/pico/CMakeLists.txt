@@ -1,0 +1,23 @@
+cmake_minimum_required(VERSION 3.13)
+
+set(PICO_BOARD pico_w)
+include($ENV{PICO_SDK_PATH}/external/pico_sdk_import.cmake)
+
+project(fpv_pico C CXX ASM)
+set(CMAKE_C_STANDARD 17)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+pico_sdk_init()
+
+set(STRICT_FLAGS -Wall -Wextra -Werror -Wconversion -Wshadow)
+
+file(GLOB CORE_SRC CONFIGURE_DEPENDS core/*.c)
+add_library(core STATIC ${CORE_SRC})
+target_compile_options(core PRIVATE ${STRICT_FLAGS})
+
+add_executable(fpv app/main.c drivers/rf_adc.c)
+set_source_files_properties(app/main.c drivers/rf_adc.c PROPERTIES COMPILE_OPTIONS "${STRICT_FLAGS}")
+target_link_libraries(fpv core pico_stdlib hardware_adc hardware_dma hardware_irq)
+
+pico_enable_stdio_usb(fpv 1)
+pico_enable_stdio_uart(fpv 0)
+pico_add_extra_outputs(fpv)
