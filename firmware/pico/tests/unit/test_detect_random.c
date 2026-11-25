@@ -38,6 +38,7 @@ int main(void){
         window.front_mean = front;
         window.back_mean = back;
 
+        uint32_t before = detect.qualifying;
         state = detect_step(&detect, &window);
 
         CHECK_EQ_INT(state, detect.state);
@@ -50,7 +51,7 @@ int main(void){
             CHECK_EQ_INT(detect.qualifying, CONFIRM_WINDOWS);
         }
         if(window.n_blocks == 0){
-            CHECK_EQ_INT(state, DETECT_IDLE);
+            CHECK_EQ_INT(detect.qualifying, before > MISS_PENALTY ? before - MISS_PENALTY : 0);
         }
 
         seen_idle += (state == DETECT_IDLE);

@@ -18,6 +18,7 @@ ESTIMATE FROM DATASHEET | CHECK TESTING.md
 
 #define ALERT_LEVEL_DBM10 (-300) // alert level in deci-dBm: TBD real fit/recording
 #define CONFIRM_WINDOWS 30 // 3 seconds of consecutive qualifying windows
+#define MISS_PENALTY 3 // a window that does not qualify takes this much off the count: TBD
 
 #define SLOPE_WINDOWS 50
 #define MIN_DETECT_DBM10 (-500) // -50 dBm: TBD real fit
