@@ -14,4 +14,6 @@ void block_stats(const uint16_t *samples, size_t n_samples, uint16_t threshold, 
 
 uint16_t window_mean(const uint16_t *block_means, size_t n_blocks);
 
+uint16_t window_gap_permille(const block_stats_t *blocks, size_t n_blocks, size_t samples_per_block);
+
 #endif // FEATURES_H

@@ -42,3 +42,22 @@ uint16_t window_mean(const uint16_t *block_means, size_t n_blocks) {
     }
     return (uint16_t)((sum + n_blocks / 2) / n_blocks); // round half up
 }
+
+uint16_t window_gap_permille(const block_stats_t *blocks, size_t n_blocks, size_t samples_per_block){
+    if(blocks == NULL || n_blocks == 0 || samples_per_block == 0) {
+        return 0;
+    }
+
+    uint64_t total = (uint64_t)n_blocks * samples_per_block;
+    uint64_t gaps = 0;
+
+    for(size_t i = 0; i < n_blocks; i++) {
+        uint64_t above = blocks[i].n_above;
+        if(above > samples_per_block) {
+            above = samples_per_block;
+        }
+        gaps += samples_per_block - above;
+    }
+
+    return (uint16_t)((gaps * 1000 + total / 2) / total);
+}

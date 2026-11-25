@@ -17,6 +17,8 @@ typedef struct{
     uint32_t n_blocks;
     uint16_t front_mean; // window mean, ADC counts, front sector
     uint16_t back_mean; // window mean, ADC counts, back sector
+    uint16_t front_gap_permille;
+    uint16_t back_gap_permille;
 } detect_window_t;
 
 typedef struct{

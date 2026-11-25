@@ -22,4 +22,7 @@ ESTIMATE FROM DATASHEET | CHECK TESTING.md
 #define SLOPE_WINDOWS 50
 #define MIN_DETECT_DBM10 (-500) // -50 dBm: TBD real fit
 #define SLOPE_MIN_MDB_PER_S 150 // minimum rise: TBD real fit
+
+#define GAP_MAX_PERMILLE 50 // largest gap that still counts as continuous
+#define DUTY_THRESHOLD_COUNTS 900 // samples above this are "on"
 #endif
