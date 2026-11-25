@@ -3,6 +3,7 @@
 #include "../../core/calib.h"
 #include "../../core/detect.h"
 #include "../../core/config.h"
+#include "../power.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -18,10 +19,7 @@ typedef struct {
 
 static uint16_t reading(double signal_dbm, int offset, int floor_rise){
     int level = FLOOR_DBM10 + floor_rise;
-    int signal = (int)lround(signal_dbm * 10.0);
-    if(signal > level){
-        level = signal;
-    }
+    level = (int)lround(add_dbm(level / 10.0, signal_dbm) * 10.0);
     return (uint16_t)((int)dbm10_to_adc(level + offset) + (int)(rng() % 5) - 2);
 }
 
@@ -74,9 +72,12 @@ int main(void){
 
     check_case("R1 both boards drift +5 dB", (setup_t){ 50, 50, 0 }, 1, 1, reference);
     check_case("R1 both boards drift -5 dB", (setup_t){ -50, -50, 0 }, 1, 1, reference);
-    check_case("R2 back +6 dB, dive on front", (setup_t){ 0, 60, 0 }, 1, 0, reference);
-    check_case("R2 back +6 dB, dive on back", (setup_t){ 0, 60, 0 }, 0, 1, reference);
-    check_case("R2 front -6 dB, dive on front", (setup_t){ -60, 0, 0 }, 1, 0, reference);
+
+    double one_sector = check_case("no drift, one sector", none, 1, 0, 0.0);
+
+    check_case("R2 back +6 dB, dive on front", (setup_t){ 0, 60, 0 }, 1, 0, one_sector);
+    check_case("R2 back +6 dB, dive on back", (setup_t){ 0, 60, 0 }, 0, 1, one_sector);
+    check_case("R2 front -6 dB, dive on front", (setup_t){ -60, 0, 0 }, 1, 0, one_sector);
 
     check_case("limit: noise floor alone +5 dB", (setup_t){ 0, 0, 50 }, 1, 1, 0.0);
     return harness_exit();

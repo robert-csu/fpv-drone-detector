@@ -4,6 +4,7 @@
 #include "../rng.h"
 #include "../../core/detect.h"
 #include "../../core/config.h"
+#include "../power.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -30,9 +31,7 @@ static int noise(int amplitude){
 static uint16_t to_counts(double level_dbm, int noise_counts){
     double c = (level_dbm * 10.0 + 747.0) * 100000.0 / 26079.0;
     long v = (long)(c + 0.5);
-    if(v < FLOOR_COUNTS){
-        v = FLOOR_COUNTS;
-    }
+    v = add_counts((uint16_t)(v > 0 ? v : 0), FLOOR_COUNTS);
     v += noise(noise_counts);
 
     if(v < 0) {

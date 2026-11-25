@@ -118,7 +118,7 @@ static void test_bursts_over_a_dive(void){
         if(range < 5.0) break;
         double level = -52.0 - 20.0 * log10(range / 800.0);
         uint16_t carrier = dbm10_to_counts((int)(level * 10.0));
-        if(carrier < FLOOR_COUNTS) carrier = FLOOR_COUNTS;
+        carrier = add_counts(carrier, FLOOR_COUNTS);
         detect_window_t window = traffic_window(&traffic, 500, 0, dbm10_to_counts(-450), carrier, detect_duty_threshold(&gated.front), (w - 1) * 100u);
         feed_both(&gated, &control, &window, w, &outcome);
     }
