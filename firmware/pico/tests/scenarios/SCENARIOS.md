@@ -32,6 +32,10 @@ Legend: **A** = reaches ALERT, **¬A** = never reaches ALERT, **D** = DEGRADED.
 | `scenario_soak.c` | 48 simulated hours with drift, bursts, empty windows, a wrapping timestamp and hourly dives |
 | `scenario_power_on.c` | powering on next to a strong source, and a drone rising over a moderate one |
 | `tests/unit/test_power.c` | the test helper that adds signal powers |
+| `tests/unit/test_histogram.c`, `test_detect_quiet.c` | the histogram percentile and the quiet level in the detector |
+| `scenario_quiet.c` | US-1: a dive with 30% and 50% Wi-Fi keeps the no-Wi-Fi warning |
+| `tests/unit/test_detect_rising_gap.c` | the two gate limits |
+| `scenario_digital.c` | D5: digital dives at 60 to 90% duty, and a busy router standing and walking |
 | `tests/unit/test_baseline.c`, `test_detect_baseline.c`, `test_duty_threshold.c`, `test_detect_offset.c` | the baseline tracker, its use in the detector, the duty threshold, and the level-offset property |
 
 Everything else below is not built yet.
@@ -56,7 +60,7 @@ Decision 2026-11-24: the duty gate applies to both the trend rule and the absolu
 | S2.3 | Beacon-only (100 ms period, 0.3 ms bursts) | ¬A. **Built.** "Does not move the baseline" belongs to Sprint 4a. |
 | S2.4 | Wi-Fi bursts that slowly rise 20 dB over 20 s (walking toward a router) | ¬A (rising but bursty: duty below the gate). **Built; the no-gate control alerts**, so the gate is what stops it. |
 | S2.5 | *Moved to US-13 (S13.1).* A static strong continuous source is now a learning scenario. | |
-| S2.6 | Wi-Fi bursts overlapping a weak rising continuous carrier | A. **Built, passes. Sprint 4b: a 500 mW dive over 50% duty Wi-Fi at -45 dBm alerts at about 352 m, 8.8 s of warning** (15.5 s with no Wi-Fi): the Wi-Fi is part of the sector's ambient, so the drone must stand out above it. Guard >= 7 s. |
+| S2.6 | Wi-Fi bursts overlapping a weak rising continuous carrier | A. **Built, passes. Sprint 4c: a 500 mW dive (from 1500 m) over 50% duty Wi-Fi at -45 dBm alerts at about 564 m, 14.1 s of warning** (8.8 s on the mean level alone). `scenario_quiet.c` covers the dive from 3000 m. Guard >= 7 s. |
 | S2.7 | **Step to a moderate continuous level** (floor, then a constant -46 dBm): a source switching on | **Known behavior, built and asserted (alerts within 5 s of the step); unchanged by Sprint 3:** alerts about 3 s after the step (window 90 for a step at window 61), then clears once the step leaves the 5 s history. Continuous, so the duty gate does not change it; it is indistinguishable from a drone appearing. Recorded, not "fixed". |
 | S2.8 | A loud (-10 dBm) **bursty** source at 60% duty: a router next to the wearer. Block means average bursts with gaps, so the window level is about -27 dBm, above the alert level (at 50% it is -31 dBm, just below); without the gate the absolute rule fires. (At 20% duty the mean is about -44 dBm and nothing fires with or without the gate, so that case proves nothing.) | ¬A (this is what gating the absolute-level rule buys) |
 

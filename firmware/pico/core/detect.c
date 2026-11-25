@@ -33,8 +33,9 @@ static int sector_qualifies(sector_t *sector, uint16_t mean, uint16_t gap, int l
     }
 
     int32_t min_detect = baseline_ready(&sector->baseline) ? baseline_dbm10(&sector->baseline) + MIN_DETECT_MARGIN_DBM10 : MIN_DETECT_DBM10;
-    int continuous = gap <= GAP_MAX_PERMILLE;
-    return continuous && (level >= ALERT_LEVEL_DBM10 || (level >= min_detect && rising));
+    int strong = gap <= GAP_MAX_PERMILLE && level >= ALERT_LEVEL_DBM10;
+    int approaching = gap <= GAP_MAX_RISING_PERMILLE && level >= min_detect && rising;
+    return strong || approaching;
 }
 
 uint16_t detect_duty_threshold(const sector_t *sector){
