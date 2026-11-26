@@ -79,4 +79,9 @@ ESTIMATE FROM DATASHEET | CHECK TESTING.md
 #define IMU_GRAVITY_LOW_LSB 2048     // only learn "down" while the total is 0.5 g ...
 #define IMU_GRAVITY_HIGH_LSB 6144    // ... to 1.5 g, so falls and impacts are ignored
 
+#define FUSION_TURN_HOLD_WINDOWS 80     // for 8 s after a turn, a new alert may be the turn's doing: TBD
+#define FUSION_TURN_MARGIN_DBM10 30     // unless 3 dB stronger than anything before the turn: TBD
+#define FUSION_HISTORY_SECONDS 30       // "before" means these 30 s
+#define FUSION_WALK_FAST_MDB_PER_S 1000 // while walking, a rise this fast is not your own walking: TBD
+
 #endif
