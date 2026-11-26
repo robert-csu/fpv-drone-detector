@@ -20,6 +20,17 @@ static void side_add(window_side_t *side, uint32_t index, const uint16_t *sample
     block_stats(samples, BLOCK_SAMPLES, threshold, &side->stats[index]);
     side->means[index] = side->stats[index].mean;
     hist_add(&side->hist, samples, BLOCK_SAMPLES);
+    if(index == 0){
+        side->low = samples[0];
+    }
+    for(size_t i = 0; i < BLOCK_SAMPLES; i++){
+        if(samples[i] < side->low){
+            side->low = samples[i];
+        }
+        if(samples[i] > side->high){
+            side->high = samples[i];
+        }
+    }
 }
 
 int window_builder_add(window_builder_t *builder, const uint16_t *front, const uint16_t *back, uint16_t front_threshold, uint16_t back_threshold, uint32_t t_ms, detect_window_t *out){
@@ -40,6 +51,8 @@ int window_builder_add(window_builder_t *builder, const uint16_t *front, const u
         out->back_gap_permille = window_gap_permille(builder->back.stats, WINDOW_BLOCKS, BLOCK_SAMPLES);
         out->front_quiet = hist_percentile(&builder->front.hist, QUIET_PERMILLE);
         out->back_quiet = hist_percentile(&builder->back.hist, QUIET_PERMILLE);
+        out->front_flat = builder->front.high - builder->front.low <= HEALTH_FLAT_SPREAD;
+        out->back_flat = builder->back.high - builder->back.low <= HEALTH_FLAT_SPREAD;
     }
     window_builder_init(builder);
     return 1;

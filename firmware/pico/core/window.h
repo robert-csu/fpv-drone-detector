@@ -12,6 +12,7 @@ typedef struct {
     block_stats_t stats[WINDOW_BLOCKS];
     uint16_t means[WINDOW_BLOCKS];
     level_hist_t hist;
+    uint16_t low, high; // smallest and largest sample in the window
 } window_side_t;
 
 typedef struct {

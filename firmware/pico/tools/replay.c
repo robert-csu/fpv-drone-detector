@@ -4,12 +4,15 @@
 
 #include "../core/detect.h"
 #include "../core/config.h"
+#include "../core/health.h"
 
 int main(void){
     char line[256];
     detect_t detect;
+    health_t health;
 
     detect_init(&detect);
+    health_init(&health);
     while (fgets(line, sizeof(line), stdin) != NULL) {
         size_t n = strlen(line);
         if (n == sizeof(line) - 1 && line[n - 1] != '\n') {
@@ -27,6 +30,7 @@ int main(void){
         unsigned front_gap = 0, back_gap = 0;
         unsigned front_quiet = 0, back_quiet = 0;
         unsigned n_blocks = WINDOW_BLOCKS;
+        unsigned front_flat = 0, back_flat = 0;
         int consumed = 0;
         if (strspn(line, "0123456789,") != n) {
             fprintf(stderr, "replay: malformed line: %s\n", line);
@@ -38,7 +42,10 @@ int main(void){
             commas += line[i] == ',';
         }
         int fields = 0;
-        if(commas == 7){
+        if(commas == 9){
+            fields = sscanf(line, "%u,%u,%u,%u,%u,%u,%u,%u,%u,%u%n", &t_ms, &front, &back, &front_gap, &back_gap, &front_quiet, &back_quiet, &n_blocks, &front_flat, &back_flat, &consumed);
+        }
+        else if(commas == 7){
             fields = sscanf(line, "%u,%u,%u,%u,%u,%u,%u,%u%n", &t_ms, &front, &back, &front_gap, &back_gap, &front_quiet, &back_quiet, &n_blocks, &consumed);
         }
         else if(commas == 4){
@@ -65,7 +72,13 @@ int main(void){
             return 1;
         }
 
-        detect_window_t window = { .t_ms = t_ms, .n_blocks = n_blocks, .front_mean = (uint16_t)front, .back_mean = (uint16_t)back, .front_gap_permille = (uint16_t)front_gap, .back_gap_permille = (uint16_t)back_gap, .front_quiet = (uint16_t)front_quiet, .back_quiet = (uint16_t)back_quiet };
+        if (front_flat > 1 || back_flat > 1) {
+            fprintf(stderr, "replay: flat flag must be 0 or 1: %s\n", line);
+            return 1;
+        }
+
+        detect_window_t window = { .t_ms = t_ms, .n_blocks = n_blocks, .front_mean = (uint16_t)front, .back_mean = (uint16_t)back, .front_gap_permille = (uint16_t)front_gap, .back_gap_permille = (uint16_t)back_gap, .front_quiet = (uint16_t)front_quiet, .back_quiet = (uint16_t)back_quiet, .front_flat = (uint16_t)front_flat, .back_flat = (uint16_t)back_flat };
+        health_apply(&health, &window);
         detect_state_t state = detect_step(&detect, &window);
         printf("%u,%s\n", t_ms, detect_state_name(state));
     }
