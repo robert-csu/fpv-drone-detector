@@ -10,6 +10,8 @@ static void sector_init(sector_t *sector){
     wobble_init(&sector->wobble);
     memset(sector->history, 0, sizeof(sector->history));
     sector->history_n = 0;
+    sector->level = INT16_MIN;
+    sector->slope = 0;
 }
 
 static int sector_qualifies(sector_t *sector, uint16_t mean, uint16_t gap, int learn){
@@ -29,14 +31,18 @@ static int sector_qualifies(sector_t *sector, uint16_t mean, uint16_t gap, int l
     }
 
     int rising = 0;
+    sector->level = level;
+    sector->slope = 0;
     if(sector->history_n == SLOPE_WINDOWS){
         int32_t slope = 0;
-        rising = ls_slope_mdb_per_s(sector->history, SLOPE_WINDOWS, &slope) && slope >= SLOPE_MIN_MDB_PER_S;
+        if(ls_slope_mdb_per_s(sector->history, SLOPE_WINDOWS, &slope)){
+            sector->slope = slope;
+            rising = slope >= SLOPE_MIN_MDB_PER_S;
+        }
     }
 
     int32_t min_detect = baseline_ready(&sector->baseline) ? baseline_dbm10(&sector->baseline) + MIN_DETECT_MARGIN_DBM10 : MIN_DETECT_DBM10;
     int high = level >= min_detect;
-    // once enough is learned, the margin fits how much this level normally wobbles
     if(wobble_ready(&sector->wobble)){
         min_detect = wobble_threshold_dbm10(&sector->wobble);
         high = wobble_recent_dbm10(&sector->wobble) >= min_detect && level >= min_detect - WOBBLE_NOW_BELOW_DBM10;
@@ -65,11 +71,22 @@ void detect_init(detect_t *detect){
     sector_init(&detect->back);
     sector_init(&detect->front_quiet);
     sector_init(&detect->back_quiet);
+    detect->level = INT16_MIN;
+    detect->slope = 0;
 }
 
+static void note_channel(detect_t *detect, const sector_t *sector, int qualified){
+    if(sector->level > detect->level){
+        detect->level = sector->level;
+    }
+    if(qualified && sector->slope > detect->slope){
+        detect->slope = sector->slope;
+    }
+}
 
 detect_state_t detect_step(detect_t *detect, const detect_window_t *window){
     int qualifies = 0;
+    detect->slope = 0;
 
     if(window->n_blocks == 0){
         detect->front.history_n = 0;
@@ -104,6 +121,16 @@ detect_state_t detect_step(detect_t *detect, const detect_window_t *window){
             }
         }
         qualifies = front || back || front_quiet || back_quiet;
+
+        detect->level = INT16_MIN;
+        note_channel(detect, &detect->front, front);
+        note_channel(detect, &detect->back, back);
+        if(window->front_quiet != 0){
+            note_channel(detect, &detect->front_quiet, front_quiet);
+        }
+        if(window->back_quiet != 0){
+            note_channel(detect, &detect->back_quiet, back_quiet);
+        }
     }
 
     if(qualifies){
@@ -118,7 +145,7 @@ detect_state_t detect_step(detect_t *detect, const detect_window_t *window){
         detect->qualifying = 0;
     }
 
-    if(window->front_fault && window->back_fault){ // nothing left to listen with
+    if(window->front_fault && window->back_fault){
         detect->qualifying = 0;
         detect->state = DETECT_DEGRADED;
     }
