@@ -60,4 +60,23 @@ ESTIMATE FROM DATASHEET | CHECK TESTING.md
 #define TIER_RISE_AGAIN_DBM10 30    // then stays silent until it is 3 dB stronger
 #define TIER_HOLD_BELOW_DBM10 30    // a risen signal is "still there" within 3 dB of its peak
 #define TIER_DOWN_WINDOWS 30        // 3 s before stepping down, to stop chatter
+
+#define IMU_ONE_G_LSB 4096
+#define IMU_GYRO_LSB_PER_DPS_X10 328 // 32.8 LSB per deg/s
+#define IMU_SAMPLE_MS 10
+#define IMU_CAL_SAMPLES 100          // 1 s of stillness
+#define IMU_STILL_GYRO_LSB 100       // about 3 deg/s peak to peak: TBD
+#define IMU_STILL_ACCEL_LSB 300      // about 0.07 g peak to peak: TBD
+#define IMU_STEP_HIGH_LSB 600        // a step rises this far above 1 g (0.15 g): TBD
+#define IMU_STEP_LOW_LSB 200         // and must fall back to this before the next
+#define IMU_STEP_MIN_MS 250          // two steps are never closer than this
+#define IMU_STEP_MAX_MS 1000         // or further apart than this while walking
+#define IMU_WALK_STEPS 4             // this many in a row means walking
+#define IMU_MOTOR_SETTLE_MS 300      // the motor keeps shaking this long after it stops
+#define IMU_TURN_MDEG 45000          // a turn is 45 degrees ...
+#define IMU_TURN_SLOTS 20            // ... within 2 s, checked every 100 ms
+#define IMU_VIBRATION_PEAKS 3        // this many too-fast peaks in a row is vibration, not walking
+#define IMU_GRAVITY_LOW_LSB 2048     // only learn "down" while the total is 0.5 g ...
+#define IMU_GRAVITY_HIGH_LSB 6144    // ... to 1.5 g, so falls and impacts are ignored
+
 #endif
