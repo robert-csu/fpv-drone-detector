@@ -54,4 +54,10 @@ ESTIMATE FROM DATASHEET | CHECK TESTING.md
 #define HEALTH_FAIL_WINDOWS 5    // 0.5 s of bad windows before the sector is DEGRADED
 #define HEALTH_RECOVER_WINDOWS 20 // 2 s of good windows before it is trusted again
 
+#define TIER_FAST_MDB_PER_S 800     // rising this fast or faster is tier 3: TBD
+#define TIER_SHORT_WINDOWS 100      // a strong signal that never rose buzzes for 10 s
+#define TIER_HELD_WINDOWS 300       // a signal that rose and then holds buzzes for 30 s
+#define TIER_RISE_AGAIN_DBM10 30    // then stays silent until it is 3 dB stronger
+#define TIER_HOLD_BELOW_DBM10 30    // a risen signal is "still there" within 3 dB of its peak
+#define TIER_DOWN_WINDOWS 30        // 3 s before stepping down, to stop chatter
 #endif

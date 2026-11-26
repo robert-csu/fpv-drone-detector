@@ -1,9 +1,12 @@
 #include "pico/stdlib.h"
 
+#include "../core/alert.h"
 #include "../core/detect.h"
 #include "../core/health.h"
+#include "../core/pattern.h"
 #include "../core/record.h"
 #include "../core/window.h"
+#include "../drivers/alert_out.h"
 #include "../drivers/rf_adc.h"
 
 #include <stdio.h>
@@ -12,6 +15,7 @@
 
 static detect_t detect;
 static health_t health;
+static alert_t alert;
 static window_builder_t builder;
 static uint16_t front[BLOCK_SAMPLES];
 static uint16_t back[BLOCK_SAMPLES];
@@ -30,9 +34,14 @@ int main(void){
     health_init(&health);
     detect_init(&detect);
     window_builder_init(&builder);
+    alert_init(&alert);
+    alert_out_init();
     rf_adc_start();
 
     uint32_t blocks = 0, lost_total = 0, overflows = 0, worst_us = 0;
+    alert_tier_t tier = TIER_NONE;
+    int faulty = 0;
+    uint32_t fault_since = 0;
     while(1){
         uint32_t lost = 0;
         const uint16_t *raw = rf_adc_wait(&lost);
@@ -52,12 +61,30 @@ int main(void){
             if(changed & HEALTH_BACK_CHANGED){
                 report("back", &health.back, window.t_ms);
             }
-            detect_step(&detect, &window);
+            if(changed && (window.front_fault || window.back_fault)){
+                faulty = 1;
+                fault_since = window.t_ms;
+            }
+            faulty = faulty && (window.front_fault || window.back_fault);
+
+            int alerting = detect_step(&detect, &window) == DETECT_ALERT;
+            alert_tier_t next = alert_step(&alert, alerting, detect.slope, detect.level);
+            if(next != tier){
+                tier = next;
+                printf("# INFO t=%lu tier=%d\n", (unsigned long)window.t_ms, (int)tier);
+            }
             char line[RECORD_MAX_LEN];
             if(record_format(&window, line, sizeof(line)) > 0){
                 puts(line);
             }
         }
+
+        uint32_t now_ms = to_ms_since_boot(get_absolute_time());
+        outputs_t out = pattern_alert(tier, now_ms);
+        if(faulty && tier <= TIER_1 && pattern_fault_beep(now_ms - fault_since)){
+            out.beeper = 1;
+        }
+        alert_out_set(out.motor, out.beeper);
 
         uint32_t took = time_us_32() - started;
         if(took > worst_us){

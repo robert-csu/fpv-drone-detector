@@ -35,6 +35,8 @@ typedef struct{
     int16_t history[SLOPE_WINDOWS];
     uint32_t history_n;
     wobble_t wobble;
+    int32_t level; // last level seen, deci-dBm
+    int32_t slope; // last 5 s slope in mdB/s, 0 until there is enough history
 } sector_t;
 
 typedef struct{
@@ -44,6 +46,8 @@ typedef struct{
     sector_t back;
     sector_t front_quiet; // the same rules, fed the quiet level
     sector_t back_quiet;
+    int32_t level; // strongest level in the last usable window, deci-dBm
+    int32_t slope; // fastest rise among the sectors that qualified, mdB/s
 } detect_t;
 
 
