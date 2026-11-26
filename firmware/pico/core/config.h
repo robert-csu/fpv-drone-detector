@@ -90,4 +90,8 @@ ESTIMATE FROM DATASHEET | CHECK TESTING.md
 #define IMU_RESET_EVERY_SAMPLES 50 // try a reset every 0.5 s while it is down
 #define IMU_GIVE_UP_SAMPLES 500    // down for 5 s: carry on without it
 #define CONFIRM_WINDOWS_NO_IMU (2 * CONFIRM_WINDOWS) // radio only, so ask for more evidence
+
+#define SOAK_STATUS_EVERY_MS 3600000u // one status entry an hour
+#define SOAK_ALERT_WINDOWS 100        // keep 10 s of full records when an alert starts
+#define SOAK_WATCHDOG_MS 2000         // restart if the main loop stops for this long
 #endif
