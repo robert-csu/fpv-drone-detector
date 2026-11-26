@@ -1,40 +1,45 @@
 # Pico W firmware: user stories
 
-Updated 2026-11-25; simulated numbers are as of Sprint 4f.
+Updated 2026-11-25, after Sprint 9. Simulated numbers are as of that point.
 Every test (unit, scenario, property, ...) names the story it covers (`US-n`);
 `tests/TRACE.md` (not yet written) shows any story with no test. Numbers come
 from CLAUDE.md, DESIGN.md and TESTING.md; anything marked **[TBD]** is a
 placeholder to be fitted on real recordings (Phase 1/2) and is *not* a result.
+**Nothing below has run on real hardware yet.**
 
 Vocabulary: **sector** = one RF board (front = ADC0/GPIO26, back = ADC1/GPIO27).
 **Block** = 10 ms of ADC samples. **Window** = 100 ms (10 blocks). **Confirm
-window** = 3 s of sustained evidence before ALERT. **Absolute-level rule** =
-signal at or above a fixed strong level. **Trend rule** = signal above a minimum
-level whose 5 s least-squares slope is rising. **Duty / gap** = fraction of
-samples above / at-or-below a threshold within a window. **Quiet level** = the 5th percentile of a window's samples, the level
-between bursts, judged by the same rules as the window mean. **Baseline** = a slow
-estimate of the ambient level of a sector. **Learning** = a strong static source
-is being treated as possibly ambient (US-13).
+window** = 3 s of evidence before ALERT (a qualifying window adds 1, any other
+takes 3 off). **Absolute-level rule** = signal at or above a fixed strong level.
+**Trend rule** = signal above a learned margin whose 5 s least-squares slope is
+rising. **Duty / gap** = fraction of samples above / at-or-below a threshold
+within a window. **Quiet level** = the 5th percentile of a window's samples,
+the level between bursts. **Baseline** = a slow estimate of a sector's ambient
+level. **Tier** = how urgently the device reports an alert (US-6).
 
 ## Constraints and decisions
 
 - **No extra hardware and no buttons** (decided 2026-11-24). Only the existing
   sensors (2 patch antennas + LTC5582 detectors, MPU-6050), beeper and motor.
   So no polarization ratio, no band-split filters, no mute or acknowledge input.
-- **Duty gate applies to both rules**, with two limits since Sprint 4d: strong steady signals need 95% duty, rising signals 75%.
-- **Static strong sources are learned away**, conditionally (US-13), Sprint 4b.
-- **Quiet pattern while learning**, not the full alert and not a silent window.
+- **Duty gate:** strong steady signals need 95% duty, rising signals 75%.
+- **Static sources get a short buzz, then silence** (US-13). The earlier plan to
+  "learn them away" was replaced on 2026-11-25 and never built.
+- **Motion may lower an alert to tier 1 but never silences it** (US-4).
+- **Fault handling is required for the 48 h soak** (US-5, US-8).
+- **Soak setup:** the Pico runs on its own from a battery bank that charges the whole time, except for one outing into town. Its log must be kept in flash.
 - Hardware physics limits that no software fixes: an energy detector adds
   powers, so a drone much weaker than a nearby static source is masked; a
-  hovering drone present from power-on is indistinguishable from a camera.
+  hovering drone present from power-on is indistinguishable from a camera;
+  walking toward a camera looks like a slow approach.
 
 ## Civilian (wearer)
 
 ### US-1 Warn me when a drone's video link rises toward me
 - Given a continuous 5.8 GHz signal whose power rises steadily (a dive)
-- Then state reaches ALERT within the confirm window (3 s) once the trend rule qualifies (5 s of history, level above `MIN_DETECT_DBM10`, slope above `SLOPE_MIN_MDB_PER_S`) [all TBD]
+- Then state reaches ALERT within the confirm window once the trend rule qualifies [all thresholds TBD]
 - **Design target:** >= 16 s of warning for a 500 mW drone at 40 m/s (800 m)
-- **Simulated (Sprint 4b, per-sector baselines, dive starting at 3000 m).** Model: free-space loss, signal power added to a flat floor at 0.69 V, placeholder thresholds. Not a measurement.
+- **Simulated** (dive starting at 3000 m; free-space loss, signal power added to a flat floor at 0.69 V; not a measurement):
 
 | Case | Alert range | Warning |
 |---|---|---|
@@ -45,93 +50,94 @@ is being treated as possibly ambient (US-13).
 | 10 dB weaker, 40 m/s | 296 m | 7.4 s |
 | 500 mW, 40 m/s, 2 dB fading | 800 m | 20.0 s |
 
-- With 30% or 50% duty Wi-Fi around the wearer the 40 m/s warning is 18.9 s (Sprint 4c quiet level; it needs gaps of at least 5% in the Wi-Fi).
-- **The 16 s target is exceeded in simulation (19.5 s) since Sprint 4f. This does not show the device meets it:** margins were tuned on simulated wobble and the signal model is unmeasured. Real numbers come from Sprint 16.
-- Sprint 1's absolute-level rule alone never alerts in time on such a dive: it reaches -30 dBm at about 64 m, and the 3 s confirm needs about 120 m of travel.
-- Regression guards are set in `scenario_dive.c`; they are not the design target.
-
-- **Evidence counter (Sprint 4e):** a window that does not qualify takes 3 off the confirm count instead of resetting it. A dive whose link breaks every 2 s gets 14.5 s of warning (missed before); one broken window in 4 is still missed (simulation).
-
-- **Wobble margin (Sprint 4f):** the margin a rising signal needs follows how much each sector normally wanders (1.2 to 4 dB). Slow 1-2 dB wobble gives 2-6 false alarms per hour (58-150 before), still above the <= 1 per hour target. Cost: next to a source that keeps swinging by 2 dB the dive warning is 7.8 s (simulation).
+- With 30% or 50% duty Wi-Fi around the wearer the 40 m/s warning is 18.9 s.
+- A digital-style dive: 16.9 s at 80% duty, missed at 70% and below.
+- A dive with one broken window every 2 s: 19.3 s; one in 4 is missed.
+- **The 16 s target is exceeded in simulation. This does not show the device meets it:** margins were tuned on simulated wobble and the signal model is unmeasured.
+- Regression guards are set in the scenario files; they are not the design target.
 
 ### US-2 Don't alarm me for ambient Wi-Fi
 - Given bursty traffic (duty cycle 5, 20, 50, 90%) at any level up to saturation
 - Then 0 ALERTs in each synthetic scenario
-- **Duty gate:** the absolute-level rule requires 95% duty (`GAP_MAX_PERMILLE`), the trend rule 75% (`GAP_MAX_RISING_PERMILLE`), so a loud but bursty router next to the wearer does not alert
 - On replayed ambient recordings: <= 1 false ALERT per hour (Phase 5 target) [validated only once recordings exist]
-- Known limits, stated not hidden:
-  - traffic above 95% duty passes the strict gate and looks like video: measured in Sprint 3, 97% duty at -10 dBm alerts, while 60% and 90% duty at -10 dBm and rising 50% duty traffic are stopped (simulation, not measurement)
-  - a source about 80% busy or more that rises, such as when walking toward a router in a long download, alerts: 26 s of ALERT in Sprint 4d (simulation)
-  - a sudden step to a moderate continuous level (a source switching on) looks like a rise: measured in Sprint 2, it alerts about 3 s after the step and clears once the step leaves the 5 s history
-  - risk: a digital drone link below about 80% duty (irregular bursts) is missed; real duty cycles are unknown and need a borrowed digital-link test (TESTING.md Phase 2.4)
+- Known limits, stated not hidden (all simulation):
+  - traffic above 95% duty looks like video (97% duty at -10 dBm alerts)
+  - a source about 80% busy or more that rises, such as walking toward a router in a long download, alerts (26 s in ALERT)
+  - a source switching on looks like a rise
+  - slow 1-2 dB wobble gives 2-6 false alarms per hour, above the target
+  - **walking in a city is unsolved:** simulated rates ran from 0 to over 50 alarms per hour depending on assumed source numbers. Measure before redesigning.
+  - a digital drone link below about 80% duty is missed; real duty cycles are unknown (TESTING.md Phase 2.4)
 
 ### US-3 Don't alarm me when I turn or walk
-- Given a fixed source and a wearer turning (front/back power swap tracks gyro yaw)
-- Then no ALERT
-- Given RF power jitter that correlates with step energy
-- Then the jitter is discounted before the slope is computed; no ALERT
+- Given a fixed source and a wearer who turns, walks or runs
+- Then an alert explained by that motion is at most tier 1, with no beeping
+- Built: turn rule and walking rule (Sprint 8). Not built: matching the front/back swap to the turn, and discounting step-rhythm jitter.
+- Simulated: turning near a camera 4.7 s of beeping -> 0; walking up to one 25.5 -> 0.7 s; 30 min wandering between two cameras 183 -> 88 s.
 
 ### US-4 Still warn me if the drone shows up while I'm turning or walking
-- Given a loud continuous signal that appears during a turn or while stepping
-- Then ALERT still happens (possibly a little later); the IMU may lower confidence but must never veto an alert (TESTING.md Phase 4 "must-pass")
-- "Appears" means novel: it rose above the baseline (US-13). A source present from power-on is the learning case.
+- Motion may lower urgency but never silences; an alert already sounding is never lowered
+- Simulated, 500 mW dive, first beep before arrival: standing 19 s; looking around or spinning 19 s; just after a turn 13 s; **while walking 5 s** (gentle buzz from about 19 s)
+- A 10 dB weaker drone while walking beeps only about 3 s before arrival
 
 ### US-5 Tell me the difference between a threat and a broken sensor
-- Given a sector output stuck near 0, railed, or variance below ADC noise for 5 consecutive windows
-- Then that sector goes DEGRADED, the fault chirp (3 short chirps, not the threat pattern) sounds and repeats every 10 min [Q2]
+- Given a sector output stuck near 0, railed, or with no noise for 5 consecutive windows (0.5 s)
+- Then that sector goes DEGRADED, three short chirps sound (not a threat pattern) and repeat every 10 min
 - And the other sector and the IMU keep running; a DEGRADED sector never contributes to an ALERT
-- And it recovers automatically when the signal returns to a normal range
+- And it recovers automatically after 2 s of normal readings
+- Both sectors DEGRADED: state DEGRADED, no ALERT possible
 
 ### US-6 Alerts I notice and can't mistake
-- ALERT -> beep (2.4 kHz) + haptic together; beep rate and haptic intensity rise with confidence
-- Alert is non-directional (one pattern regardless of sector)
-- After the signal is gone, ALERT clears only after hysteresis (>= 3 s of quiet) [TBD], not instantly
-- Threat pattern, fault pattern and **learning pattern** are three distinguishable patterns
-- **Learning pattern:** while a static strong source is being learned (US-13), an occasional chirp and no haptic buzz, lower severity than ALERT [exact pattern TBD in Sprint 5]
+- Alert is non-directional (one pattern whatever the sector)
+
+| Tier | Output | Meaning |
+|---|---|---|
+| 1 | rhythmic buzz | strong but not approaching, or explained by my motion |
+| 2 | constant buzz, slow beep | approaching |
+| 3 | constant buzz, fast beep | approaching fast |
+| fault | three short beeps | a sensor is broken |
+
+- Up at once; down only after 3 s
+- No "all clear" cue: silence
 
 ### US-7 Never silently lose data
-- Over >= 60 s continuous run: 0 ring drops, 0 sequence gaps
-- If a drop happens (consumer stalled, ring full): drop newest, count it, and mark the window invalid; an invalid window never counts toward the confirm window
+- Over >= 60 s continuous run: 0 lost blocks
+- A lost block is counted and its window marked unusable, so it never counts toward the confirm window
+- Built: lost DMA blocks and ADC overflows counted. No ring buffer or sequence numbers yet.
 
 ### US-8 Keep working if the IMU fails
-- Given IMU read failure (3 consecutive NACKs) or no IMU at boot
-- Then reset-and-retry; after 5 s unrecovered: fusion off, RF-only, confirm window doubled (6 s), no hang
-- US-4's must-pass behavior still holds in this mode
+- Given 3 bad reads in a row (failed or frozen) or no IMU at boot
+- Then reset-and-retry; after 5 s: fusion off, radio only, confirm window doubled (6 s), fault chirp, no hang
+- US-4 still holds: simulated first beep about 16 s before arrival with no IMU
+- Limit: random garbage values are not recognized as a fault
 
 ### US-9 Don't drain the battery
-- Compute per 10 ms block < 10 ms with >= 2x margin (target on-device: < 5 ms, of which features measured at 3.2 ms in MicroPython-viper; C should be well under)
-- Cores can idle between blocks; runtime estimate ~4.5 h on 1200 mAh (re-measured, not assumed)
+- Compute per 10 ms block < 10 ms with >= 2x margin (target on-device: < 5 ms) [not measured]
+- Runtime estimate ~4.5 h on 1200 mAh (to be re-measured, not assumed). The 48 h soak runs from a charging battery bank (US-5).
 
 ### US-13 Don't keep alarming me about a source that was already there
-Decision 2026-11-24: strong static sources (security camera, point-to-point link) are learned away, with no button or acknowledge input.
-- **Baseline:** each sector keeps a slow estimate of its ambient level, initialized from the first second of valid windows after power-on, and marked provisional for `LEARN_MINUTES` [TBD]
-- **Learning:** a source at or above the alert level that did not rise above the baseline (present at power-on, or arrived without a rise) produces the quiet learning pattern, not the full alert. The detector state stays ALERT with a `learning` flag set, so Sprint 1 and 2 tests keep their meaning.
-- **Learned:** if the level stays within `BASELINE_BAND_DB` of the baseline for `LEARN_MINUTES` and nothing alerted in that time, the baseline is confirmed and the source stops alerting
-- **After learning:** the full alert needs a rise of at least `BASELINE_MARGIN_DB` above the baseline (or the trend rule), not the absolute level
-- **Latch:** a source that ever caused a full alert is not learned away for `LATCH_MINUTES` [TBD, placeholder 30]. Only the timer or a power cycle clears it, since there is no acknowledge input.
-- **Never learn while WATCH or ALERT** is active for that source
-- A drone arriving on top of a learned source alerts once it raises the total by `BASELINE_MARGIN_DB`. A drone much weaker than a nearby static source is masked until it is close: reported, not asserted.
-- Known limits: a hovering drone present from power-on looks like a camera; walking toward a learned camera produces a rise and a false alarm (the IMU may lower confidence only, US-4)
+Decision 2026-11-25 (replaces learning sources away).
+- A strong signal that is not rising buzzes gently for 10 s, then is silent
+- A signal that rose and then holds buzzes for 30 s, then is silent
+- Silenced means silent until it gets 3 dB stronger, or goes away
+- Known limits: a hovering drone goes silent like a camera; a camera switching on nearby beeps briefly first
 
 ## Tuner (me, fitting thresholds)
 
 ### US-10 Record and replay any run
-- A run writes records (t_ms, front, back, accel xyz, gyro xyz, state) with CRC-16
-- Host `replay` of the same log produces the same decisions as the Pico, bit for bit
-- A log with a bad CRC or truncated tail is read up to the last good record
+- The Pico prints one text line per window; `replay` on the same lines produces the same states
+- Needed for the soak: a checksummed log in flash that survives power loss, readable over USB afterwards
+- Not built: checksums, a binary log, flash storage; the IMU is not recorded, so replay cannot reproduce fusion or IMU loss
 
 ### US-11 Calibration and thresholds in one place
-- ADC->dBm slope/intercept, floor margin, duty threshold, slope threshold, confirm/hysteresis times, learn and latch times are constants in one header (`core/config.h`); changing them needs no other edit
-- Initial values are datasheet estimates (`P = V/0.0309 - 74.7`) and labeled as such
+- Constants are in `core/config.h`; changing them needs no other edit
+- Initial values are datasheet estimates (`P = V/0.0309 - 74.7`) and guesses, labeled as such
 
 ### US-12 Know whether a sensor board is alive
-- A sign-of-life mode prints raw ADC and dBm per sector, with no alerting, so Phase 0 bring-up (step 6) can be done from the serial console
-- Prints "no signal / stuck / railed" so a dead board is obvious
+- The records already show raw readings per sector, and a dead board is reported as DEGRADED with its reason
+- Not built: a dedicated sign-of-life mode with dBm values
 
-## Open questions (your call)
-- **Q1 resolved (2026-11-24):** static strong source = learn it away, conditionally (US-13).
-- **Q4 resolved (2026-11-24):** a constant strong signal alerts via the absolute-level rule, quietly (learning pattern) until it is learned; a full alert needs novelty or a trend.
-- **Q2** Should fault chirps repeat every 10 min (DESIGN.md) or only at fault onset and recovery?
-- **Q3** After ALERT clears, should there be a short "all clear" cue, or silence?
-- **Q5** Values for `LEARN_MINUTES`, `BASELINE_BAND_DB`, `BASELINE_MARGIN_DB`, `LATCH_MINUTES`, `DUTY_MIN`: placeholders until fitted on real recordings (Sprint 16).
-- **Q6** The exact learning pattern (chirp spacing, any haptic at all): settled in Sprint 5.
+## Open questions
+- Does the chosen battery bank keep the Pico powered at low current and while its charger is plugged or unplugged?
+- What exactly the flash log keeps (it cannot hold every window for 48 h)
+- Confirm the suggested defaults: tier 3 at 0.8 dB/s, walking limit 1.0 dB/s, no "all clear" cue
+- City walking: decide after real recordings

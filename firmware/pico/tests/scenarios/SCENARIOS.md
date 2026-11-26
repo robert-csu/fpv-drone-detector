@@ -1,6 +1,6 @@
 # Scenario specs
 
-Updated 2026-11-25. Each scenario is a synthetic stream (labeled `SYNTH`) fed to
+Updated 2026-11-25, after Sprint 9. Each scenario is a synthetic stream (labeled `SYNTH`) fed to
 the detector core at the 100 ms window rate, with expected outcomes. They are
 written here first; when a sprint starts, its rows become C files named
 `scenario_*.c` in this directory, mapped to `US-n` in `../TRACE.md` (not yet
@@ -42,7 +42,18 @@ Legend: **A** = reaches ALERT, **¬A** = never reaches ALERT, **D** = DEGRADED.
 | `scenario_wobble.c` | US-2: an hour of slow 0.5-2 dB wobble; dives after wobble and next to a swinging source |
 | `tests/unit/test_baseline.c`, `test_detect_baseline.c`, `test_duty_threshold.c`, `test_detect_offset.c` | the baseline tracker, its use in the detector, the duty threshold, and the level-offset property |
 
-Everything else below is not built yet.
+| `tests/unit/test_alert.c`, `test_pattern.c`, `test_detect_report.c` | tiers, beep and buzz patterns, and the level and rise rate the detector reports |
+| `scenario_tiers.c` | US-6, US-13: camera at power-on; a dive through the tiers, then hovering |
+| `tests/unit/test_health.c`, `test_detect_health.c` | US-5: dead, railed and flat sectors |
+| `tests/unit/test_imu_yaw.c`, `test_imu_motion.c` | turning rate, calibration, turn edges |
+| `scenario_imu_hard.c` | walking, sprinting, drop, vibration, jumps, tilting, motor running |
+| `scenario_motion_rf.c` | what the detector does without fusion while the wearer moves |
+| `tests/unit/test_fusion.c`, `scenario_fusion.c`, `scenario_fusion_hard.c` | US-3, US-4: turn and walking rules, and attempts to make motion hide a drone |
+| `tests/unit/test_imu_health.c`, `test_detect_confirm.c`, `scenario_imu_failure.c` | US-8 |
+| `tests/unit/test_window.c`, `test_window_builder.c`, `test_blocks.c`, `test_record.c`, `tests/replay_skeleton_test.sh` | samples to windows, lost blocks, the record format and replay |
+
+Rows below not marked as built are not covered by a test.
+
 
 ## US-1 Warn on approach
 | ID | Stream | Expect |
@@ -71,68 +82,66 @@ Decision 2026-11-24: the duty gate applies to both the trend rule and the absolu
 ## US-3 Turning/walking is not a threat
 | ID | Stream | Expect |
 |---|---|---|
-| S3.1 | Fixed continuous -40 dBm source behind; wearer turns 180° over 2 s (front/back swap tracks gyro) | ¬A |
-| S3.2 | Same, turn at 3 speeds (45, 120, 300 °/s) | ¬A each |
-| S3.3 | Fixed bursty Wi-Fi; wearer walks (2 Hz step energy, ±3 dB RF jitter at step cadence) | ¬A |
-| S3.4 | Wearer running (3 Hz, ±6 dB jitter) | ¬A |
-| S3.5 | Crouch/stand (single large accel excursion) with fixed source | ¬A |
+| S3.1 | Fixed source; wearer turns (front/back swap) | at most tier 1. **Built** (`scenario_fusion.c`): 0 s of beeping; a gentle buzz remains. |
+| S3.2 | Same, turn at 3 speeds (45, 120, 300 deg/s) | at most tier 1. Not built as separate speeds. |
+| S3.3 | Fixed bursty Wi-Fi; wearer walks (2 Hz step energy, +-3 dB RF jitter at step cadence) | no beeping. Not built: step-rhythm jitter is not discounted. |
+| S3.4 | Wearer running (3 Hz, +-6 dB jitter) | no beeping. Not built with RF jitter; the IMU side is (`scenario_imu_hard.c`). |
+| S3.5 | Crouch/stand or drop with a fixed source | no beeping. **Partly built** (`scenario_motion_rf.c`: drop and ducking behind cover stay silent). |
 
 ## US-4 Must-pass: drone appears during motion
 | ID | Stream | Expect |
 |---|---|---|
-| S4.1 | Wearer turning; loud continuous signal (-30 dBm) appears mid-turn on one sector, not tracking yaw | A (delay <= confirm window + 1 s). **Built without the IMU** as `scenario_strong_signal.c` / `scenario_signal_appears.c`. Note: under US-13 the signal must be *novel* (rise above the baseline); a loud signal present from the first window becomes a learning case. |
-| S4.2 | Wearer walking; dive signal starts mid-walk | A |
-| S4.3 | Wearer turning with IMU saturated (±full-scale gyro) | A; IMU saturation never blocks an alert |
-| S4.4 | Signal appears when IMU is frozen/failed | A (see US-8) |
+| S4.1 | Wearer turning; a drone appears | alerts, never silenced. **Built** (`scenario_fusion.c`, `scenario_fusion_hard.c`): dive just after a turn beeps 13.2 s out. |
+| S4.2 | Wearer walking; dive starts mid-walk | alerts. **Built:** gentle buzz from about 19 s, beep 5.4 s out. |
+| S4.3 | Wearer turning with IMU saturated or stuck "turned" | alerts. **Built** (stuck turn flag): beep 19 s out. |
+| S4.4 | Signal appears when the IMU is frozen or failed | alerts. **Built** (`scenario_imu_failure.c`): about 16 s out. |
 
 ## US-5 Faults
 | ID | Stream | Expect |
 |---|---|---|
-| S5.1 | Front sector stuck at code 0 | front D after 5 windows; back keeps working: dive on back -> A |
-| S5.2 | Front sector railed at 4095 | D; does not ALERT (railed ≠ drone) |
-| S5.3 | Front flat at idle level (variance < 2 LSB) for 5 windows | D |
-| S5.4 | D sector returns to normal | recovers; "recovered" event |
-| S5.5 | Both sectors D | fault chirp; no ALERT is possible (no usable RF), device reports "no RF" |
-| S5.6 | Sector fails during an active ALERT | ALERT continues if the other sector holds the evidence; otherwise clears after hysteresis |
+| S5.1 | Front sector stuck at code 0 | front DEGRADED after 5 windows; a dive on the back still alerts. **Built.** |
+| S5.2 | Front sector railed at 4095 | DEGRADED; does not ALERT. **Built.** |
+| S5.3 | Front flat (no noise) for 5 windows | DEGRADED. **Built**; the spread limit is unverified on hardware. |
+| S5.4 | Degraded sector returns to normal | recovers after 2 s, reported. **Built.** |
+| S5.5 | Both sectors DEGRADED | state DEGRADED, fault chirp, no ALERT. **Built** (state); the chirp wiring is in `main.c` and untested. |
+| S5.6 | Sector fails during an active ALERT | clears if the other sector holds no evidence. **Built.** |
 
 ## US-6 Alert behavior
 | ID | Stream | Expect |
 |---|---|---|
-| S6.1 | Rising signal | beep period and haptic duty monotonic non-decreasing in confidence |
-| S6.2 | Signal ends | ALERT clears only after >= 3 s of quiet (not on a 1-window dropout) |
-| S6.3 | Signal flickers off for 1 s mid-dive | no ALERT chatter: <= 1 ALERT onset |
-| S6.4 | Fault event | fault pattern, not threat pattern |
-| S6.5 | ALERT with the `learning` flag set | learning pattern (occasional chirp, no haptic), distinct from the threat and fault patterns |
+| S6.1 | Rising signal | tier rises with the rise rate. **Built** (`scenario_tiers.c`). |
+| S6.2 | Signal ends | steps down only after 3 s. **Built** (`test_alert.c`). |
+| S6.3 | Signal flickers off for 1 s mid-dive | no chatter. **Partly built** (one missed window changes nothing). |
+| S6.4 | Fault event | fault pattern, not a threat pattern. **Built** (`test_pattern.c`). |
+| S6.5 | Strong steady source | tier 1 for 10 s, then silent; a risen then steady one 30 s. **Built.** |
 
-## US-13 Static sources are learned away
-Decision 2026-11-24. Thresholds `LEARN_MINUTES`, `BASELINE_BAND_DB`, `BASELINE_MARGIN_DB`, `LATCH_MINUTES` are placeholders. Streams run in simulated time (minutes of windows, no real waiting).
+## US-13 Static sources get a short buzz
+Decision 2026-11-25 (learning sources away was replaced and never built).
 
 | ID | Stream | Expect |
 |---|---|---|
-| S13.1 | Strong continuous source (-30 dBm) present from power-on, wearer still, for `LEARN_MINUTES` + 10 min | ALERT with `learning` set from about 3 s (quiet pattern); after `LEARN_MINUTES` within the band: IDLE, silent for the remaining 10 min |
-| S13.2 | S13.1, then a drone dive begins on top of the learned source | A with `learning` clear (full alert) once the total is `BASELINE_MARGIN_DB` above the baseline |
-| S13.3 | Drone 10 dB weaker than the static source, diving | masked until the total rises by the margin; **range at ALERT reported, not asserted** (energy detector adds powers; known limit) |
-| S13.4 | A dive causes a full alert, then the signal plateaus at a constant level for `LEARN_MINUTES` | **not learned** during `LATCH_MINUTES`: the baseline is unchanged |
-| S13.5 | Level wanders inside the band for `LEARN_MINUTES`, then steps up by 8 dB | A (novel: a rise above the baseline) |
-| S13.6 | A rise ends in a plateau shortly after WATCH or ALERT | learning does not start until `LEARN_MINUTES` after the last WATCH or ALERT |
-| S13.7 | Wearer walks toward a learned camera (about 0.6 dB/s rise) | A. **Known false alarm**; the IMU may lower confidence only (US-4) |
-| S13.8 | A camera is switched on near the wearer mid-session: step to a moderate continuous level | A (same as S2.7, indistinguishable from a drone appearing); not learned during the latch |
+| S13.1 | Strong source from power-on | 10 s gentle buzz, then silent. **Built** (`scenario_tiers.c`): 9.9 s of 10 minutes. |
+| S13.2 | A drone dive on top of a silenced source | wakes once 3 dB stronger. **Built** at unit level (`test_alert.c`); no end-to-end scenario. |
+| S13.3 | Drone much weaker than the static source | masked until the total rises; known limit. |
+| S13.4 | A dive that stops and hovers | buzz about 30 s, then silent. **Built:** 36 s. |
+| S13.5 | Camera switching on mid-session | beeps briefly, then buzzes 30 s. Known false alarm, not in a repo test. |
+| S13.6 | Walking toward a camera | tier 1 only. **Built** (`scenario_fusion.c`): 0.7 s of beeping. |
 
 ## US-7 No silent loss
 | ID | Stream | Expect |
 |---|---|---|
-| S7.1 | 60 s at full rate, consumer keeps up | drops 0, gaps 0 |
+| S7.1 | 60 s at full rate, consumer keeps up | lost blocks 0. Sprint 15 (hardware). |
 | S7.2 | Consumer stalls 400 ms | ring absorbs it: drops 0 |
-| S7.3 | Consumer stalls 3 s (ring overflows) | drops counted exactly, seq break visible, affected windows invalid, none counted toward the confirm window |
+| S7.3 | Consumer stalls | lost blocks counted exactly, window unusable. **Partly built** (`test_blocks.c`, `test_window_builder.c`). |
 | S7.4 | seq counter wraps u32 | no false gap |
 
 ## US-8 IMU failure
 | ID | Stream | Expect |
 |---|---|---|
-| S8.1 | 3 consecutive NACKs then recovers within 2 s | reset logged, fusion resumes, no state change |
-| S8.2 | IMU gone > 5 s | fusion off; confirm window = 6 s; S3.* scenarios *may* false-alarm here (documented cost); S1.* and S4.4 still A |
-| S8.3 | No IMU at boot | starts in RF-only mode, no hang |
-| S8.4 | IMU returns frozen/garbage values | detected as fault, treated as S8.2 |
+| S8.1 | 3 bad reads then recovery within 2 s | reset, no state change. **Built.** |
+| S8.2 | IMU gone > 5 s | fusion off, confirm window 6 s, dive still alerts. **Built:** about 16 s out. |
+| S8.3 | No IMU at boot | radio only, no hang. **Built** in simulation; the no-hang claim needs Sprint 15. |
+| S8.4 | Frozen or garbage values | frozen: treated as failed (**built**). Random garbage: not recognized; it can only lower alerts to tier 1. |
 
 ## US-9/10/11/12 Infrastructure
 | ID | Stream | Expect |
@@ -151,4 +160,4 @@ Decision 2026-11-24. Thresholds `LEARN_MINUTES`, `BASELINE_BAND_DB`, `BASELINE_M
 | R3 | Narrow (1-3 window) dropouts inside a continuous dive | still A. **Partly built** (`scenario_dropouts.c`, Sprint 4f): single windows that fail the gate; every 2 s still gives 19.3 s, one in 4 is missed. Level drops to the floor and 2-3 window dropouts are not tested. |
 | R4 | ADC DC offset +/- 20 LSB | no ALERT from offset alone. **Built** (`scenario_adc_offset.c`). |
 | R5 | Timestamp jumps backward / u32 wrap | no crash; windows near the jump invalid |
-| R6 | Random garbage (fuzz-style) streams | never crash; outputs in range. **Partly built** (`test_detect_random.c`, `test_features_random.c`). |
+| R6 | Random garbage (fuzz-style) streams | never crash; outputs in range. **Partly built**; a real fuzz campaign is Sprint 13. |
