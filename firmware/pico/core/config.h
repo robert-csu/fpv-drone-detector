@@ -84,4 +84,10 @@ ESTIMATE FROM DATASHEET | CHECK TESTING.md
 #define FUSION_HISTORY_SECONDS 30       // "before" means these 30 s
 #define FUSION_WALK_FAST_MDB_PER_S 1000 // while walking, a rise this fast is not your own walking: TBD
 
+#define IMU_FAIL_ERRORS 3          // this many bad reads in a row start a reset
+#define IMU_FROZEN_SAMPLES 50      // identical readings for 0.5 s: a live sensor always has noise
+#define IMU_GOOD_SAMPLES 20        // good readings in a row before it is trusted again
+#define IMU_RESET_EVERY_SAMPLES 50 // try a reset every 0.5 s while it is down
+#define IMU_GIVE_UP_SAMPLES 500    // down for 5 s: carry on without it
+#define CONFIRM_WINDOWS_NO_IMU (2 * CONFIRM_WINDOWS) // radio only, so ask for more evidence
 #endif

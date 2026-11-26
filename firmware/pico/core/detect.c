@@ -73,6 +73,14 @@ void detect_init(detect_t *detect){
     sector_init(&detect->back_quiet);
     detect->level = INT16_MIN;
     detect->slope = 0;
+    detect->confirm = CONFIRM_WINDOWS;
+}
+
+void detect_set_imu_lost(detect_t *detect, int lost){
+    detect->confirm = lost ? CONFIRM_WINDOWS_NO_IMU : CONFIRM_WINDOWS;
+    if(detect->qualifying > detect->confirm){
+        detect->qualifying = detect->confirm;
+    }
 }
 
 static void note_channel(detect_t *detect, const sector_t *sector, int qualified){
@@ -134,7 +142,7 @@ detect_state_t detect_step(detect_t *detect, const detect_window_t *window){
     }
 
     if(qualifies){
-        if(detect->qualifying < CONFIRM_WINDOWS){
+        if(detect->qualifying < detect->confirm){
             detect->qualifying++;
         }
     }
@@ -152,7 +160,7 @@ detect_state_t detect_step(detect_t *detect, const detect_window_t *window){
     else if(detect->qualifying == 0){
         detect->state = DETECT_IDLE;
     }
-    else if(detect->qualifying < CONFIRM_WINDOWS){
+    else if(detect->qualifying < detect->confirm){
         detect->state = DETECT_WATCH;
     }
     else {
