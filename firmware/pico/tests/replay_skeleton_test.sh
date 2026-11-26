@@ -115,6 +115,11 @@ flat='0,1800,856,0,1000,1800,856,10,1,0\n'
 out=$(for i in 1 2 3 4 5 6 7 8; do printf "$flat"; done | "$replay" 2>&1 | tail -1)
 [ "$out" = "0,IDLE" ] || note "a flat sector must be ignored: '$out'"
 expect_reject "flat flag too large"       '0,1,2,0,0,0,0,10,2,0'
+expect_reject "time too big"              '4294967296,856,856'
+expect_reject "front wraps to loud"       '0,4294969010,4294969010'
+expect_reject "gap wraps to zero"         '0,856,856,4294967296,0'
+expect_output "largest time"              '4294967295,856,856\n'     '4294967295,IDLE'
+expect_reject "empty middle field"        '0,,856'
 expect_reject "seven fields"              '0,1,2,3,4,5,6'
 expect_reject "nine fields"               '0,1,2,0,0,0,0,10,1'
 expect_reject "quiet too large"           '0,1,2,0,0,70000,0,10'
