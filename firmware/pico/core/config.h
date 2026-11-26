@@ -47,4 +47,11 @@ ESTIMATE FROM DATASHEET | CHECK TESTING.md
 #define WOBBLE_MIN_MARGIN_DBM10 12  // never below 1.2 dB: TBD
 #define WOBBLE_MAX_MARGIN_DBM10 40  // never above 4 dB, so repeated rises cannot hide the next one: TBD
 #define WOBBLE_NOW_BELOW_DBM10 6    // the current window may be this far under the threshold: TBD
+
+#define HEALTH_LOW_COUNTS 400    // under about 0.32 V: no signal from the board (idle is 856): TBD
+#define HEALTH_RAIL_COUNTS 4000  // stuck against 3.3 V: TBD
+#define HEALTH_FLAT_SPREAD 1     // max - min over a window, real noise is larger: TBD
+#define HEALTH_FAIL_WINDOWS 5    // 0.5 s of bad windows before the sector is DEGRADED
+#define HEALTH_RECOVER_WINDOWS 20 // 2 s of good windows before it is trusted again
+
 #endif

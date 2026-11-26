@@ -142,6 +142,16 @@ static void test_samples_reach_the_detector(void){
     CHECK_EQ_INT(state, DETECT_ALERT);
 }
 
+static void test_flat_means_not_even_noise(void){
+    window_builder_init(&builder);
+    fill(front, 1500, 1500, BLOCK_SAMPLES);
+    fill(back, 858, 856, BLOCK_SAMPLES / 2);
+    detect_window_t out = whole_window();
+    CHECK_EQ_INT(out.front_flat, 1);
+    CHECK_EQ_INT(out.back_flat, 0);
+}
+
+
 int main(void){
     test_split();
     test_a_window_needs_every_block();
@@ -152,5 +162,6 @@ int main(void){
     test_the_next_window_starts_empty();
     test_a_dropped_window_is_empty_and_only_that_one();
     test_samples_reach_the_detector();
+    test_flat_means_not_even_noise();
     return harness_exit();
 }

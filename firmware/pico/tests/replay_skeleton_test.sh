@@ -109,6 +109,12 @@ expect_output "quiet level under bursts"  '0,2000,856,500,0,1800,0,10\n'   '0,WA
 expect_output "no quiet level"            '0,2000,856,500,0,0,0,10\n'      '0,IDLE'
 expect_output "dropped window"            '0,1714,1714,0,0,0,0,0\n'        '0,IDLE'
 expect_output "status lines are skipped"  '# blocks=1000 lost=0\n0,856,856\n'      '0,IDLE'
+dead='0,0,0,1000,1000,0,0,10,1,1\n'
+expect_output "both sectors dead"         "$dead$dead$dead$dead$dead"            $'0,IDLE\n0,IDLE\n0,IDLE\n0,IDLE\n0,DEGRADED'
+flat='0,1800,856,0,1000,1800,856,10,1,0\n'
+out=$(for i in 1 2 3 4 5 6 7 8; do printf "$flat"; done | "$replay" 2>&1 | tail -1)
+[ "$out" = "0,IDLE" ] || note "a flat sector must be ignored: '$out'"
+expect_reject "flat flag too large"       '0,1,2,0,0,0,0,10,2,0'
 expect_reject "seven fields"              '0,1,2,3,4,5,6'
 expect_reject "nine fields"               '0,1,2,0,0,0,0,10,1'
 expect_reject "quiet too large"           '0,1,2,0,0,70000,0,10'

@@ -23,6 +23,11 @@ typedef struct{
     uint16_t back_gap_permille;
     uint16_t front_quiet; // level between bursts, ADC counts, 0 = not measured
     uint16_t back_quiet;
+    uint16_t front_flat; // 1 = no noise at all in this window, set by the window builder
+    uint16_t back_flat;
+    uint16_t front_fault; // 1 = sector is DEGRADED and must be ignored, set by health_apply()
+    uint16_t back_fault;
+
 } detect_window_t;
 
 typedef struct{

@@ -1,6 +1,7 @@
 #include "pico/stdlib.h"
 
 #include "../core/detect.h"
+#include "../core/health.h"
 #include "../core/record.h"
 #include "../core/window.h"
 #include "../drivers/rf_adc.h"
@@ -10,12 +11,23 @@
 #define STATUS_EVERY_BLOCKS 1000u // 10 s
 
 static detect_t detect;
+static health_t health;
 static window_builder_t builder;
 static uint16_t front[BLOCK_SAMPLES];
 static uint16_t back[BLOCK_SAMPLES];
 
+static void report(const char *side, const sector_health_t *sector, uint32_t t_ms){
+    if(sector->reason == HEALTH_OK){
+        printf("# INFO t=%lu rf %s recovered\n", (unsigned long)t_ms, side);
+    }
+    else{
+        printf("# WARN t=%lu rf %s DEGRADED reason=%s\n", (unsigned long)t_ms, side, health_reason_name(sector->reason));
+    }
+}
+
 int main(void){
     stdio_init_all();
+    health_init(&health);
     detect_init(&detect);
     window_builder_init(&builder);
     rf_adc_start();
@@ -33,6 +45,13 @@ int main(void){
 
         detect_window_t window;
         if(window_builder_add(&builder, front, back, detect_duty_threshold(&detect.front), detect_duty_threshold(&detect.back), to_ms_since_boot(get_absolute_time()), &window)){
+            int changed = health_apply(&health, &window);
+            if(changed & HEALTH_FRONT_CHANGED){
+                report("front", &health.front, window.t_ms);
+            }
+            if(changed & HEALTH_BACK_CHANGED){
+                report("back", &health.back, window.t_ms);
+            }
             detect_step(&detect, &window);
             char line[RECORD_MAX_LEN];
             if(record_format(&window, line, sizeof(line)) > 0){

@@ -61,6 +61,8 @@ void rf_adc_start(void){
     adc_init();
     adc_gpio_init(26);
     adc_gpio_init(27);
+    gpio_pull_down(26); // so an unplugged board reads near 0 instead of floating
+    gpio_pull_down(27);
     channel[0] = dma_claim_unused_channel(true);
     channel[1] = dma_claim_unused_channel(true);
     irq_set_exclusive_handler(DMA_IRQ_0, on_block_done);

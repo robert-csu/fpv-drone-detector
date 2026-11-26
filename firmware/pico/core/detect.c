@@ -79,16 +79,29 @@ detect_state_t detect_step(detect_t *detect, const detect_window_t *window){
     }
     else{
         int learn = detect->state == DETECT_IDLE;
-        int front = sector_qualifies(&detect->front, window->front_mean, window->front_gap_permille, learn);
-        int back = sector_qualifies(&detect->back, window->back_mean, window->back_gap_permille, learn);
+        int front = 0;
+        int back = 0;
         int front_quiet = 0;
         int back_quiet = 0;
-        // between bursts there is no gap to check, and 0 means not measured
-        if(window->front_quiet != 0){
-            front_quiet = sector_qualifies(&detect->front_quiet, window->front_quiet, 0, learn);
+        if(window->front_fault){
+            sector_init(&detect->front);
+            sector_init(&detect->front_quiet);
         }
-        if(window->back_quiet != 0){
-            back_quiet = sector_qualifies(&detect->back_quiet, window->back_quiet, 0, learn);
+        else{
+            front = sector_qualifies(&detect->front, window->front_mean, window->front_gap_permille, learn);
+            if(window->front_quiet != 0){
+                front_quiet = sector_qualifies(&detect->front_quiet, window->front_quiet, 0, learn);
+            }
+        }
+        if(window->back_fault){
+            sector_init(&detect->back);
+            sector_init(&detect->back_quiet);
+        }
+        else{
+            back = sector_qualifies(&detect->back, window->back_mean, window->back_gap_permille, learn);
+            if(window->back_quiet != 0){
+                back_quiet = sector_qualifies(&detect->back_quiet, window->back_quiet, 0, learn);
+            }
         }
         qualifies = front || back || front_quiet || back_quiet;
     }
@@ -105,7 +118,11 @@ detect_state_t detect_step(detect_t *detect, const detect_window_t *window){
         detect->qualifying = 0;
     }
 
-    if(detect->qualifying == 0){
+    if(window->front_fault && window->back_fault){ // nothing left to listen with
+        detect->qualifying = 0;
+        detect->state = DETECT_DEGRADED;
+    }
+    else if(detect->qualifying == 0){
         detect->state = DETECT_IDLE;
     }
     else if(detect->qualifying < CONFIRM_WINDOWS){
