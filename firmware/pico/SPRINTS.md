@@ -21,11 +21,18 @@ IDs (S1.1, R1, ...): `tests/scenarios/SCENARIOS.md`.
 | 4d 75% gate for rising signals | **done** | 80% digital dive: missed -> 12.5 s in simulation; see Sprint 4d |
 | 4e Evidence counter | **done** | dive with a dropout every 2 s: missed -> 14.5 s in simulation; see Sprint 4e |
 | 4f Wobble margin | **done** | slow 1-2 dB wobble: 58-150 false alarms/h -> 2-6; 500 mW dive 15.5 -> 19.5 s (simulation); see Sprint 4f |
-| 5 Tiered alerts | next, needs answers | rewritten 2026-11-25 |
-| 6 Sector faults | to do | moved after 8 |
-| 7 IMU features | to do | |
-| 8 Fusion, including the turn rule | to do | turn rule prototyped in simulation |
-| 9 to 16 | to do | |
+| 5 Tiered alerts | **done** (host) | tiers, patterns, outputs; see Sprint 5 |
+| 6 Sector faults | **done** (host) | dead, railed or flat sector is ignored and reported; see Sprint 6 |
+| 7 IMU features | **done** (host) | turn and walking detection; see Sprint 7 |
+| 8 Fusion | **done** (host) | motion can lower an alert to tier 1, never silence it; see Sprint 8 |
+| 9 IMU failure | **done** (host) | radio only after 5 s, confirm window doubled; see Sprint 9 |
+| 14 Port to the Pico | **done** (build only) | `fpv.uf2` builds; never run on hardware |
+| Soak readiness | next | new, required for the 48 h soak (watchdog, restart cause, flash log) |
+| 10 No data loss | part | lost DMA blocks counted; no queue |
+| 11 Record and replay | part, **now required** | text records and replay; needs a checksummed flash log |
+| 12 Sign-of-life, 13 Robustness | to do | |
+| 15 On the real Pico | to do | from 2026-11-28 |
+| 16 RF boards and field | to do | waiting for the boards |
 | Learn away static sources | **replaced, not built** | a short tier-1 buzz takes its place (see Decisions) |
 | Small-rise rule | deferred | needs real recordings |
 
@@ -48,9 +55,17 @@ From the user's review of simulated scenarios:
 - **Evidence counter and wobble margin added** (Sprints 4e and 4f).
 - **Turn rule added** (Sprint 8): an alert explained by the wearer's own turn drops to tier 1. The IMU never silences.
 
-**Proposed, not yet confirmed:** tier 1 = strong but not approaching (present at power-on, appeared suddenly, or explained by a turn); tier 2 = rising slowly; tier 3 = rising at 0.5 dB/s or more.
-**Open:** how long a "short" buzz lasts (10 s suggested); whether it is silent or reminds afterwards; which tier walking toward a source gets.
+**Answered later on 2026-11-25:**
+- A short buzz lasts **10 s**, then silence until the signal gets 3 dB stronger.
+- A signal that rose and then holds buzzes for **30 s**, then silence.
+- Walking toward a router or camera is **tier 1**.
+- **Fault handling is required for the 48 h soak:** sensor unplug, power off, any other fault.
+
+**Defaults in the code that were suggested but not explicitly confirmed:** tier 2 = rising (>= 0.15 dB/s), tier 3 = rising >= 0.8 dB/s; while walking a rise stays tier 1 below 1.0 dB/s; no "all clear" cue.
+**48 h soak setup (answered 2026-11-25):** the Pico runs **on its own**, powered by a portable battery bank that is charging the whole time, except for one outing into town. No laptop records it, so the log must live in the Pico's flash.
+**Open:** alarm rates when walking in a city (see below).
 **Pairs this hardware cannot tell apart:** a camera at power-on and a hovering drone; walking to a camera and walking to a drone.
+**City walking is unsolved.** Simulated alarm rates ran from 0 to over 50 per hour depending almost entirely on assumed numbers of steady sources and Wi-Fi activity. Several extra filters were tried and rejected: each cut alarms only by also losing drones. Real walking recordings (Sprint 16) come before any redesign. An untested idea: look for the analog video line rate (about 15.7 kHz) in the detector output.
 
 ## Rules every sprint follows (TDD loop and Definition of Done)
 
@@ -286,64 +301,76 @@ The 2 dB fading dive went from 12.8 s to 13.2 s. Clean dives, Wi-Fi, router and 
 **19.5 s is the first simulated result above the 16 s target. It does not show the device meets it:** the settings were tuned on simulated wobble and the signal model is unmeasured.
 **Costs and limits:** next to a -48 dBm source swinging by 2 or 4 dB with an 8 s period the dive warning is 7.8 or 6.6 s (11.6 s next to a steady one; a scratch comparison without 4f gave 15.5 s for 2 dB). `detect_t` grows from 472 to 1752 bytes. The earlier prototype results for turning and pacing near a camera have not been re-run against this design.
 
-## Sprint 5: Tiered alerts (replaces the old lifecycle sprint and learn-away)
+## Sprint 5: Tiered alerts — DONE (host)
 **Goal:** three tiers, a short buzz for static sources, no chatter.
-**Stories:** US-6.
-**Needs first:** answers to the open questions in Decisions.
-**TDD**
-- Red (model-based): state and tier transition table, timers at their exact edges (short-buzz time, hysteresis).
-- Red (unit): `alert_pattern(tier)` returns three distinct beeper/motor patterns, with tier 1 using no beep; a separate fault pattern.
-- Red (scenario): camera at power-on: tier 1 for the short time only; hovering drone at power-on: alerts; rising slowly: tier 2; dive: tier 3; flyby rises then clears; arrive-then-hover.
-- Harden: property: a dive is never given tier 1 only; no ALERT without a full confirm window.
-**Done when:** every row of the user's scenario answers has a test.
+**Stories:** US-6, US-13.
+**As built:** `core/alert.[ch]` (tiers), `core/pattern.[ch]` (outputs), `detect_t.level` and `.slope`, `drivers/alert_out.[ch]`.
 
-## Sprint 6: Sector faults (DEGRADED)
-**Goal:** a dead/stuck/railed sector is detected, isolated, and reported as a fault, not a threat.
+| Tier | Output | When |
+|---|---|---|
+| 1 | buzz 0.2 s each second | alerting but not rising: 10 s, then silent; after a rise that holds: 30 s, then silent |
+| 2 | constant buzz, beep once a second | rising |
+| 3 | constant buzz, beep 4 times a second | rising >= 0.8 dB/s |
+| fault | three short beeps, every 10 min | a sensor is DEGRADED |
+
+Tiers go up at once and down only after 3 s. A silenced signal wakes only if 3 dB stronger, or is forgotten after it is gone for 3 s.
+**Tests:** `test_alert.c`, `test_pattern.c`, `test_detect_report.c`, `scenario_tiers.c`.
+**Results (simulation):** camera at power-on: 10 s gentle buzz in 10 minutes, no beep. 500 mW dive: tier 2 from 19.6 s out, tier 3 from 6.7 s. Hovering at 100 m after the dive: 36 s buzz, then silent.
+**Known costs:** a source switching on nearby looks like a rise, so it beeps briefly and then buzzes for 30 s (35 s of 300 in a scratch run). A drone that arrives and hovers goes silent after about half a minute.
+**Not done:** flyby and drone-hovering-at-power-on have no tier scenario of their own.
+
+## Sprint 6: Sector faults (DEGRADED) — DONE (host)
+**Goal:** a dead, stuck or flat sector is detected, isolated and reported as a fault, not a threat.
 **Stories:** US-5.
-**Scenarios:** S5.1-S5.6, R5 (backward timestamps).
-**TDD**
-- Red (unit): `sector_health()` classifies stuck-at-0, railed, flat (variance < 2 LSB for 5 windows), and normal; boundary at exactly 5 windows and exactly 2 LSB; recovery after M normal windows.
-- Red (scenario): front stuck, back dive -> ALERT from back alone; railed front never alerts; both degraded -> fault, no ALERT; sector fails mid-ALERT.
-- Green: health tracking per sector; degraded sectors excluded from the decision; fault event out of `detect`.
-- Harden: property: a DEGRADED sector never contributes to ALERT; fault-injection doubles (ADC stuck then returns, noise-only, sudden step).
-**Done when:** S5 table passes, the injected faults never crash, and recovery events appear.
+**As built:** `core/health.[ch]`; low (mean < 400 counts), railed (>= 4000) or flat (max - min <= 1 over a window); DEGRADED after 5 bad windows (0.5 s), trusted again after 20 good ones. The window builder sets `front_flat`/`back_flat`; records and `replay` carry them (10 fields). A DEGRADED sector is skipped and restarts fresh; both DEGRADED gives state DEGRADED. The ADC pins have internal pull-downs so an unplugged board should read near 0.
+**Tests:** `test_health.c`, `test_detect_health.c`, replay cases.
+**Not verified:** every threshold, and that the pull-down makes an unplugged input read low (Sprint 15). Backward timestamps (R5) are not tested.
 
-## Sprint 7: IMU features (turn and step measurement)
-**Goal:** reliable wearer-motion measurements, nothing fused yet.
-**Stories:** US-3 (measurement half).
-**TDD**
-- Red (unit): gyro bias calibration from a still window (and rejects the window if it isn't still); `gyro_rate()` removes bias, handles +-full-scale; `yaw_integrate()` matches a known turn within 2%; `step_energy()` detects 2 Hz walking and 3 Hz running from synthetic accel, ignores a single bump; accel/gyro scale factors match the MPU-6050 datasheet (16384 LSB/g at +-2g; configured +-8g/+-1000 dps scales per TESTING.md Phase 3).
-- Green: `imu_feat` only. Reuses the validated bias and thresholds from `actuator_tests/pipeline_demo.py`.
-- Harden: property: outputs finite and bounded for any int16 input; metamorphic: negating all gyro axes negates yaw and leaves rate magnitude unchanged.
-**Done when:** unit tests pass; no scenario changes (detector unchanged).
+## Sprint 7: IMU features — DONE (host)
+**Goal:** reliable wearer-motion measurements.
+**Stories:** US-3.
+**As built:** `core/imu_feat.[ch]`, integer only: gyro bias from 1 s of stillness; turning rate about the vertical for any device orientation; "turned" = 45 degrees within 2 s; walking = 4 steps in a row. Settings assume +-8 g and +-1000 deg/s.
+**Tests:** `test_imu_yaw.c`, `test_imu_motion.c`, `scenario_imu_hard.c`, `scenario_motion_rf.c`.
+**Found by the harder scenarios and fixed:** 6 and 12 Hz vibration counted as walking (now three too-fast peaks in a row clear the step count); the "down" estimate is no longer updated during falls and impacts.
+**Handling the motor:** step detection pauses while the motor runs and for 0.3 s after, keeping the last verdict.
+**Limits:** all motion shapes are synthetic. A drop briefly reports a turn.
 
-## Sprint 8: Fusion: turning and walking don't alert, drones during motion still do
-**Turn rule (decided 2026-11-25, build this first).** A turn is 45 degrees or more within 2 s (gyro rate about the gravity axis from the accelerometer; the MPU-6050 has no magnetometer, which is fine over a few seconds). For 8 s after a turn, an alert that begins then is **tier 1** if neither sector is more than 3 dB above the strongest level of the 30 s before the turn; anything stronger upgrades at once. Nothing is silenced. All three numbers are untuned placeholders.
-- Red (unit): yaw integration with bias removed; the 45 degree edge; the 8 s hold edges; the 3 dB edge; upgrade during the hold; any device orientation.
-- Red (scenario): turning and pacing near a camera give tier 1; dives while still, walking and turning still reach the full tier.
-- **Prototype result (simulation):** turning near a camera 36 s of full alarm becomes 0 s (all tier 1); pacing 169 s becomes 6 s full; no drone missed; turning away just before the alert delays the full tier by 3.2 s; walking past or up to a camera is unchanged.
-- Needs Sprint 7 (IMU features).
-
-**Goal:** the core safety behavior: reject self-induced RF changes without ever vetoing a real threat.
+## Sprint 8: Fusion — DONE (host)
+**Goal:** lower alerts the wearer's own motion explains, without ever hiding a threat.
 **Stories:** US-3, US-4.
-**Scenarios:** S3.1-S3.5, S4.1-S4.4, R2 with motion, S13.7 (IMU lowers confidence only).
-**TDD**
-- Red (unit): `swap_consistency()` high when front/back power change tracks yaw, low when it doesn't; `jitter_discount()` removes step-correlated variance but leaves a trend; confidence reduction is bounded and never reaches the alert level.
-- Red (scenario): every S3 and S4 row. S4 rows are written first and gate the sprint.
-- Green: fusion rules (a) turn-tracking, (b) step discount, (c) IMU lowers confidence only.
-- Harden: property: for any IMU input (including garbage), a novel signal above the alert level for the confirm window **always** alerts (the veto-proof invariant); metamorphic: mirroring front/back together with yaw sign mirrors decisions; sweep turn speeds 10-500 deg/s.
-**Done when:** the veto-proof property holds over 10^6 random IMU streams and S3/S4 all pass.
+**As built:** `core/fusion.[ch]`, `drivers/imu_i2c.[ch]`. Only an alert that *starts* now can be blamed on the wearer. Turn: for 8 s, tier 1 unless 3 dB above the strongest level of the 30 s before the first turn. Walking: tier 1 until the rise reaches 1.0 dB/s. Fusion can only lower to tier 1.
+**Tests:** `test_fusion.c` (including 200,000 random steps showing it never silences or raises), `scenario_fusion.c`, `scenario_fusion_hard.c`.
+**Found by the harder scenarios and fixed:** repeated turns while a drone approached moved the "before the turn" mark up with it (first beep fell from 19 s to 7 s).
+**Results (simulation):**
 
-## Sprint 9: IMU failure mode
+| Case | Without fusion | With |
+|---|---|---|
+| turning near a camera, 10 min | 4.7 s beeping | 0 s |
+| walking up to a camera | 25.5 s beeping | 0.7 s |
+| turn and sprint from a source | 3.7 s beeping | 0 s |
+| 30 min wandering between two cameras | 183 s beeping | 88 s |
+| dive while standing | 19.0 s | 19.1 s |
+| dive just after a turn | 19.5 s | 13.2 s |
+| **dive while walking (first beep)** | 19.2 s | **5.4 s** (gentle buzz from about 19 s) |
+| 10 dB weaker drone while walking | 7.0 s | 3.1 s |
+
+**Changed from the plan:** front/back swap matching and step-jitter discounting were not built.
+
+## Sprint 9: IMU failure mode — DONE (host)
 **Goal:** the IMU going away degrades the device gracefully.
 **Stories:** US-8.
-**Scenarios:** S8.1-S8.4.
-**TDD**
-- Red (unit): failure counter trips at exactly 3 consecutive errors, resets on one success; 5 s timer boundary; frozen-value detector (identical readings N times); no-IMU-at-boot path.
-- Red (scenario): short dropout (no change), long loss (RF-only, confirm window x2), no IMU at boot, garbage IMU; S1.* and S4.4 still alert in RF-only.
-- Green: IMU health state and mode switch in `detect`.
-- Harden: fault-injection double for the IMU driver interface: NACK bursts of random length; property: mode transitions are legal and reversible.
-**Done when:** S8 table passes and no hang is possible (every loop bounded, proven by a timeout test).
+**As built:** `core/imu_health.[ch]`; 3 bad reads (failed, or identical for 0.5 s) start resets every 0.5 s; after 5 s: LOST, fusion off, confirm window doubled (`detect_set_imu_lost`), fault chirp; 20 good reads restore it.
+**Tests:** `test_imu_health.c`, `test_detect_confirm.c`, `scenario_imu_failure.c`.
+**Results (simulation), first beep before arrival:** working 19.7 s; 0.2 s dropout 19.2 s; absent, frozen or dying mid-dive about 16 s; random garbage with false turns 13.6 s.
+**Limits:** random garbage is not recognized as a fault (it can only lower alerts to tier 1). `replay` does not know the IMU was lost, so it uses the 3 s window. That the loop never hangs relies on I2C timeouts and is not tested.
+
+## Soak readiness (new, required)
+**Goal:** the 48 h soak can survive a hang or power cut and leaves evidence.
+**Stories:** US-5, US-7.
+**To build:** hardware watchdog; the restart cause at start-up (power-on or watchdog); an hourly status entry with uptime and counts of faults, lost blocks and overflows; all of it kept in flash (with Sprint 11) and printed over USB afterwards.
+**Space:** the Pico W has 2 MB of flash. Full text records are about 35 MB a day, so they cannot all be kept. Proposed: every event (boot, tier change, fault, hourly status); full-rate records only around alerts and while the IMU says the wearer is walking (so the town outing is captured without a button); a short summary otherwise.
+**Hazard to design for:** erasing or writing flash stalls the processor with interrupts off. The ADC DMA must be stopped around it (and the window marked unusable), or its interrupt is late and the DMA writes past its buffer.
+**Check early:** some battery banks switch off at low current, or blink their output when the charger is plugged or unplugged. Either would restart the Pico during the soak. Run the Pico from the bank for a few hours and plug and unplug the charger.
 
 ## Sprint 10: No silent data loss (ring buffer)
 **Goal:** the capture to analysis hand-off has the no-drop guarantee and accounts for any loss.
@@ -391,27 +418,24 @@ The 2 dB fading dive went from 12.8 s to 13.2 s. Clean dives, Wi-Fi, router and 
 - Full adversarial list from `SCENARIOS.md` robustness section (R1-R6).
 **Done when:** zero surviving mutants (or each justified), zero sanitizer/analyzer findings, budgets met.
 
-## Sprint 14: Port to the Pico (drivers, cross-compile only)
-**Goal:** the same core running in a Pico SDK build; verified by the host tests as far as possible without the board.
-**Stories:** US-6 (actuators), US-9.
-**Needs:** `cmake` and `arm-none-eabi-gcc` installed (needs `sudo`), and the pico-sdk.
-**TDD**
-- Red: driver interface tests with host doubles: `rf_adc_dma` block-ready callback delivers 2500-sample blocks in order and reports overflow; `imu_i2c` retry/reset logic on a scripted NACK sequence; `alert_pwm` converts `alert_pattern()` into the exact PWM frequency/duty values used in the validated MicroPython (2400 Hz beep, 20 kHz motor); `main` loop wiring test: a scripted stream through the doubles gives the same decisions as `replay`.
-- Green: thin drivers copying register values, DMA config (divider 0, ping-pong, chained channels, re-arm before the other completes), and pins from `actuator_tests/adc_rate_check.py`, `imu_check.py`, `motion_buzz.py`; two-core `main.c`.
-- Harden: `pico_w` build in `run_all_tests.sh`, `size` within RAM/flash budget, no `malloc` and bounded stack on both cores.
-**Done when:** the Pico target builds, links, fits, and the host wiring test equals `replay`.
+## Sprint 14: Port to the Pico — DONE (build only)
+**Goal:** the same core running in a Pico SDK build.
+**Stories:** US-6, US-9.
+**As built:** `CMakeLists.txt`; `app/main.c` (one core); `drivers/rf_adc` (DMA ping-pong, re-armed in the interrupt, pins and divider as in `adc_rate_check.py`), `alert_out`, `imu_i2c`; `core/window.[ch]` (samples to windows), `core/blocks.[ch]` (which DMA block to read, how many were lost), `core/record.[ch]` (one text line per window; `replay` reads it and skips `#` lines). About 46 KB of program and 40 KB of RAM.
+**Changed from the plan:** GPIO14 and 15 share a PWM unit, so the motor is switched on and off and only the beeper uses PWM. No host test doubles for the drivers and no wiring test against `replay`. The Pico build is not part of `run_all_tests.sh`.
+**Not verified:** nothing has run on a Pico.
 
 ## Sprint 15: On-target verification (needs the Pico, not the RF boards)
 **Goal:** everything the host can't see.
 **Stories:** US-7, US-8, US-9 on real hardware.
 **TDD (hardware-in-the-loop: write the pass criterion first, then run)**
-- ADC 500 ksps for 5+ s: 0 late blocks, 0 FIFO overflow (matches the MicroPython result: 499.7 ksps).
-- ADC + IMU on both cores with beeper and motor firing: 0 ring drops, 0 seq gaps, 0 I2C errors (never measured together before).
-- Cycle counter: compute per block < 5 ms worst case (US-9).
-- Fake detector (pot on GPIO26, GPIO27 to GND via 1 k): alert level follows the pot; sign-of-life mode shows it.
-- Fault injection: pull SDA/VCC mid-run, boot with no IMU: RF-only, no hang.
-- Stream a recorded log in over USB; the Pico's decisions equal host `replay` exactly.
-- Reset/power: a hung loop is caught by the watchdog and recovers; brown-out at 3.0 V; flash log prefix is CRC-valid after a power pull.
+- Status line every 10 s: `blocks` up by 1000, `lost=0`, `overflows=0`, `worst_us` < 5000 (over 10000 means samples are corrupted).
+- Fake detector: potentiometer on GPIO26, GPIO27 to GND through 1 k: the front field follows the knob, the back stays near 0.
+- Unplug an RF input: `# WARN ... reason=low` within 1 s.
+- IMU: `imu calibrated` after 1 s of stillness; unplug it mid-run: `lost` stays 0, `imu DEGRADED` after 5 s, recovery after replugging.
+- Beeper and motor firing: no I2C errors, and the radio readings do not move.
+- Replay a captured log on the host: same states as the Pico.
+- Reset and power: a hung loop is caught by the watchdog; behavior after a power pull.
 **Done when:** every criterion above is met or has a recorded deviation.
 
 ## Sprint 16: RF bring-up, tuning, field (needs the RF boards)
@@ -430,12 +454,12 @@ The 2 dB fading dive went from 12.8 s to 13.2 s. Clean dives, Wi-Fi, router and 
 
 ## Ordering, dependencies, and the cut line
 ```
-done: S0 S1 S2 S3 S4a S4b S4c S4d S4e S4f
-next: S5 -> S7 -> S8 -> S6 -> S9
-then: S14 -> S15 -> S16        (S10 to S13 can slot in when there is time)
+done (host):   S0 S1 S2 S3 S4a-f S5 S6 S7 S8 S9 S14
+no hardware:   soak readiness with S11 -> S13 -> S12 -> S10
+needs Pico:    S15                       (from 2026-11-28)
+needs boards:  S16, walking recordings, the line-rate test, then the 48 h soak
 ```
-- Hardware gates: S14 needs `cmake` and the ARM toolchain installed; S15 needs the Pico; S16 needs the Pico and the RF boards.
-- Time left: Dec 10 is 15 days from 2026-11-25. Rough estimates: S4b 1 h, S4c 1.5-2 h, S4d 1 h, S4e 1 h, S4f 2-3 h, S5 1.5-2.5 h, S7 1.5-2.5 h, S8 2.5-4 h, S14 3-6 h, S15 2-4 h.
-- If time runs short: drop S4f before anything below. S4b, S4c, S5, S14, S15 give a demonstrable device; S7 and S8 give the IMU fusion the course requirement asks for (two sensors in one decision), so do not drop them.
-- **Deferred:** the small-rise rule (helps a dive past a camera, 0.3 s to 7.4 s, only after about 20 s standing still; tuned on simulations).
-- Each sprint ends with a commit and a short note in `tests/TRACE.md` (still not written); nothing moves on while a sprint's tests are red.
+- Dec 10 is the deadline. Soak readiness, S11, S15 and S16 matter most; S10 only if S15 shows lost blocks.
+- The soak itself takes 48 hours, so it has to start by about Dec 7 at the latest.
+- **Deferred:** the small-rise rule (needs real recordings).
+- `tests/TRACE.md` and coverage measurement are still not done.
