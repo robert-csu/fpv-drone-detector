@@ -5,6 +5,7 @@
 #include "../core/fusion.h"
 #include "../core/health.h"
 #include "../core/imu_feat.h"
+#include "../core/imu_health.h"
 #include "../core/pattern.h"
 #include "../core/record.h"
 #include "../core/window.h"
@@ -14,8 +15,7 @@
 
 #include <stdio.h>
 
-
-#define STATUS_EVERY_BLOCKS 1000u // 10 s
+#define STATUS_EVERY_BLOCKS 1000u
 
 static detect_t detect;
 static health_t health;
@@ -23,6 +23,7 @@ static alert_t alert;
 static fusion_t fusion;
 static imu_cal_t imu_cal;
 static imu_feat_t imu_feat;
+static imu_health_t imu_health;
 static window_builder_t builder;
 static uint16_t front[BLOCK_SAMPLES];
 static uint16_t back[BLOCK_SAMPLES];
@@ -46,7 +47,8 @@ int main(void){
     alert_out_init();
     fusion_init(&fusion);
     imu_cal_init(&imu_cal);
-    int imu_ok = imu_i2c_init();
+    imu_health_init(&imu_health);
+    imu_i2c_init();
     int imu_ready = 0;
     int motor_on = 0;
     int turned = 0;
@@ -55,6 +57,7 @@ int main(void){
     uint32_t blocks = 0, lost_total = 0, overflows = 0, worst_us = 0;
     alert_tier_t tier = TIER_NONE;
     int faulty = 0;
+    int imu_lost = 0;
     uint32_t fault_since = 0;
     while(1){
         uint32_t lost = 0;
@@ -66,19 +69,40 @@ int main(void){
         }
         window_split(raw, BLOCK_SAMPLES, front, back);
 
-        imu_sample_t sample;
-        if(imu_ok && imu_i2c_read(&sample)){
+        imu_sample_t sample = { 0, 0, 0, 0, 0, 0 };
+        int read_ok = imu_i2c_read(&sample);
+        int action = imu_health_update(&imu_health, read_ok, &sample);
+        if(action & IMU_DO_RESET){
+            imu_i2c_init();
+        }
+        if(action & IMU_NOW_LOST){
+            imu_lost = 1;
+            detect_set_imu_lost(&detect, 1);
+            fault_since = to_ms_since_boot(get_absolute_time());
+            printf("# WARN t=%lu imu DEGRADED, fusion off\n", (unsigned long)fault_since);
+        }
+        if(action & IMU_NOW_BACK){
+            imu_lost = 0;
+            detect_set_imu_lost(&detect, 0);
+            fusion_init(&fusion);
             if(imu_ready){
-                imu_feat_update(&imu_feat, &sample, motor_on);
-                turned |= imu_turned(&imu_feat);
+                int32_t bias[3] = { imu_feat.bias[0], imu_feat.bias[1], imu_feat.bias[2] };
+                imu_feat_init(&imu_feat, bias);
             }
-            else{
-                int32_t bias[3];
-                if(imu_cal_add(&imu_cal, &sample, bias) == 1){
-                    imu_feat_init(&imu_feat, bias);
-                    imu_ready = 1;
-                    printf("# INFO imu calibrated\n");
-                }
+            printf("# INFO imu recovered\n");
+        }
+        int imu_usable = read_ok && imu_health.state == IMU_STATE_OK;
+
+        if(imu_usable && imu_ready){
+            imu_feat_update(&imu_feat, &sample, motor_on);
+            turned |= imu_turned(&imu_feat);
+        }
+        else if(imu_usable){
+            int32_t bias[3];
+            if(imu_cal_add(&imu_cal, &sample, bias) == 1){
+                imu_feat_init(&imu_feat, bias);
+                imu_ready = 1;
+                printf("# INFO imu calibrated\n");
             }
         }
 
@@ -95,11 +119,11 @@ int main(void){
                 faulty = 1;
                 fault_since = window.t_ms;
             }
-            faulty = faulty && (window.front_fault || window.back_fault);
+            faulty = (faulty && (window.front_fault || window.back_fault)) || imu_lost;
 
             int alerting = detect_step(&detect, &window) == DETECT_ALERT;
             alert_tier_t next = alert_step(&alert, alerting, detect.slope, detect.level);
-            if(imu_ready){
+            if(imu_ready && imu_health.state == IMU_STATE_OK){
                 next = fusion_step(&fusion, next, detect.level, detect.slope, imu_walking(&imu_feat), turned);
             }
             turned = 0;

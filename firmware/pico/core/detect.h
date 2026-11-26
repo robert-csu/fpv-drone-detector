@@ -48,10 +48,13 @@ typedef struct{
     sector_t back_quiet;
     int32_t level; // strongest level in the last usable window, deci-dBm
     int32_t slope; // fastest rise among the sectors that qualified, mdB/s
+    uint32_t confirm; // qualifying windows needed for ALERT
 } detect_t;
 
 
 void detect_init(detect_t *detect);
+
+void detect_set_imu_lost(detect_t *detect, int lost);
 
 detect_state_t detect_step(detect_t *detect, const detect_window_t *window);
 
