@@ -171,6 +171,44 @@ VSYS. D3 is a spare 1N4001 for now (~0.8V drop); a 1N5817 Schottky
 bought. D3 stops the Pico's own USB from back-feeding the LiPo
 while firmware is being flashed. The RF boards tap the battery before D3.
 
+## Fallback detector: AD8317 modules (2026-11-26)
+
+**Fallback only.** The custom LTC5582 sector boards are still the primary
+design. These modules are for the case where the boards do not arrive in time
+to be brought up before Dec 10. Untested: figures below are from the seller's
+listing.
+
+One AD8317 module and one 5.8GHz RHCP antenna per sector (front and back).
+
+| Listing figure | Value |
+|---|---|
+| Frequency | 1 MHz - 10 GHz |
+| Input range | -60 to +5 dBm (linear -55 to 0 dBm) |
+| Output | 1.6 V down to 0.4 V (**falls** as signal rises) |
+| Slope | about 22 mV/dB |
+| Supply | 3.3-5 V, 20 mA |
+| Connectors | SMA female on RF input and on output |
+
+**What we lose against the sector board**
+
+- No LNA, so much shorter range. Rough link-budget estimate with a 25 mW
+  transmitter: about 10 m or less.
+- No bandpass filter, so Wi-Fi, cellular and other transmitters reach the
+  detector.
+- No OFDM accuracy data for this part at 5.8GHz (the reason LTC5582 was
+  chosen).
+
+**What changes in firmware (not done yet)**
+
+- Output polarity is inverted and the slope differs, so `core/calib.c` and its
+  constants need a version for this module, calibrated per board.
+- Thresholds given in ADC counts in `core/config.h` assume the LTC5582 and a
+  rising output (`DUTY_THRESHOLD_COUNTS`, `HEALTH_LOW_COUNTS`,
+  `HEALTH_RAIL_COUNTS`).
+- The unplugged-sensor check must stay on the **raw** reading. An unplugged
+  input reads near 0, which after inversion would look like a very strong
+  signal.
+
 ## IMU — second sensor (both devices)
 
 **HiLetgo GY-521 MPU-6050 breakout** — 3-axis accelerometer + 3-axis gyro,

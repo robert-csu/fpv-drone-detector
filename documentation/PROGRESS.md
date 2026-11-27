@@ -1,5 +1,21 @@
 # Progress
 
+## Fallback detector boards — Nov 26, 2026
+
+JLCPCB now estimates dispatch of the RF order on **Dec 3**, and it is not yet
+confirmed whether that includes assembly. The final deadline is Dec 10, so we
+are adding off-the-shelf detector boards **as a fallback**. The custom RF
+sector boards remain the primary design and will be used if they arrive in
+time to be brought up.
+
+| Fallback part | Qty | Delivery quoted Nov 26 |
+|---|---|---|
+| AD8317 log detector module (SMA, 3.3-5 V) | 2 | Wed Dec 2 |
+| 5.8 GHz RHCP SMA male antenna (2-pack) | 1 pack | Sat Nov 28 |
+
+Specs, limits and what changes in firmware: PARTS.md, "Fallback detector".
+Wiring: WIRING.md. Nothing about these modules has been tested yet.
+
 ## RF sector board — Oct 9, 2026
 
 Schematic is ~75% done in `hardware/rf-sector/`. Pull and open

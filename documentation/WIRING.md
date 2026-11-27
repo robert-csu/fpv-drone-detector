@@ -64,6 +64,26 @@ across it as on the motor.
 
 Check: `beeper_check.py`, then `motion_buzz.py` with everything connected.
 
+## Fallback RF detectors (AD8317 modules)
+
+Only if the custom sector boards are not ready (PARTS.md, "Fallback
+detector"). Not yet built or tested.
+
+| Module | Front | Back |
+|---|---|---|
+| Output, center pin | 31 (GP26) | 32 (GP27) |
+| Output, outer ground | 33 (AGND) | 33 (AGND) |
+| Supply + | 36 (3V3 OUT) | 36 (3V3 OUT) |
+| Supply - | any GND | any GND |
+
+- Pin 36 also feeds the IMU, so both modules and the IMU share it.
+- Solder to the output SMA's center pin and one outer leg, or use an SMA
+  pigtail. The two must not touch. The RF input SMA takes the antenna.
+- Check the supply pad labels on the module before powering it.
+- Before connecting an output to the Pico, power the module and measure it:
+  about 1.6 V with no signal, lower with a transmitter nearby.
+- Keep the transmitter at least 0.5 m from the antennas.
+
 ## Running the scripts
 
 `mpremote` must run on the computer the Pico is plugged into, not over SSH:

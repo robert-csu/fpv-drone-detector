@@ -118,6 +118,7 @@ Raw IMU and raw RF bursts are not stored continuously (60 GB for 48 h of RF at f
 | 915 MHz control-uplink sensor | Dropped | Less corroboration for weak 5.8 GHz readings; the IMU takes over part of that role. |
 | All development on live hardware | Detection tuning on recorded streams replayed through the real pipeline | Anything replayed or synthesized is labeled `REPLAY` or `SYNTH` in logs, the report, and the demo. The soak and the demo run live. |
 | RF boards in hand and verified | Ordered 2026-10-13 (JLCPCB order XZ2026101401469); bench bring-up per `TESTING.md` Phase 0 is not yet recorded | Until bring-up passes, the RF half of the pipeline is untested. The IMU is the only sensor verified so far (0 I2C errors over about 30 s with the motor running). |
+| Custom LTC5582 sector boards for the soak and demo | **Fallback** if they are late (JLCPCB estimate on 2026-11-26: dispatch Dec 3): two off-the-shelf AD8317 modules, `PARTS.md` | No LNA or filter, so far shorter range (estimate about 10 m or less at 25 mW) and more interference. Output is inverted, so conversion and thresholds must be redone. Untested. |
 
 **Platform note.** The course handout lists Linux Pis; the Pico W was approved verbally ("any Raspberry Pi") but not in writing. All graded mechanisms live on the Pi 4. The Pico code stays MicroPython (not graded as the product) and is a proof of concept for the ring and storage ideas (its 30 s run is a no-drop and read-back-from-flash demo).
 
