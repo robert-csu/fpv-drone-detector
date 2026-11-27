@@ -1,5 +1,6 @@
 #include "pico/stdlib.h"
 
+#include "../core/ad8317.h"
 #include "../core/app.h"
 #include "../core/window.h"
 #include "../drivers/alert_out.h"
@@ -10,6 +11,7 @@
 #include "hardware/watchdog.h"
 
 #include <stdio.h>
+#include <string.h>
 
 #define STATUS_EVERY_BLOCKS 1000u
 #define ERASE_REQUEST 0x45524153u
@@ -18,6 +20,9 @@ static app_t app;
 static window_builder_t builder;
 static uint16_t front[BLOCK_SAMPLES];
 static uint16_t back[BLOCK_SAMPLES];
+#ifdef FPV_BACKUP
+static uint16_t module_table[ADC_MAX_COUNTS + 1];
+#endif
 
 static void print_line(void *context, const char *line){
     (void)context;
@@ -67,6 +72,11 @@ static void start_app(void){
     }
     const app_hooks_t hooks = { print_line, store_entry, NULL };
     app_init(&app, hooks, reason, boot_count() + 1);
+#ifdef FPV_BACKUP
+    app.backup = 1;
+    ad8317_build_table(module_table);
+    puts("# BACKUP build: one AD8317 module on GPIO26");
+#endif
 }
 
 static void handle_usb(uint32_t now_ms){
@@ -109,6 +119,10 @@ int main(void){
             window_builder_drop(&builder);
         }
         window_split(raw, BLOCK_SAMPLES, front, back);
+#ifdef FPV_BACKUP
+        ad8317_convert(module_table, front, BLOCK_SAMPLES);
+        memset(back, 0, sizeof(back));
+#endif
 
         imu_sample_t sample = { 0, 0, 0, 0, 0, 0 };
         int read_ok = imu_i2c_read(&sample);

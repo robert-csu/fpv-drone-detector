@@ -72,13 +72,17 @@ int app_imu(app_t *app, int read_ok, const imu_sample_t *sample, uint32_t now_ms
 
 void app_window(app_t *app, detect_window_t *window, const log_status_t *counters){
     int changed = health_apply(&app->health, window);
+    if(app->backup){
+        changed &= ~HEALTH_BACK_CHANGED;
+        window->back_fault = 1;
+    }
     if(changed & HEALTH_FRONT_CHANGED){
         event(app, window->t_ms, EVENT_RF_FRONT, (uint32_t)app->health.front.reason);
     }
     if(changed & HEALTH_BACK_CHANGED){
         event(app, window->t_ms, EVENT_RF_BACK, (uint32_t)app->health.back.reason);
     }
-    int rf_fault = window->front_fault || window->back_fault;
+    int rf_fault = window->front_fault || (!app->backup && window->back_fault);
     if(changed && rf_fault){
         app->faulty = 1;
         app->fault_since = window->t_ms;
@@ -102,7 +106,9 @@ void app_window(app_t *app, detect_window_t *window, const log_status_t *counter
         if(app->monitor_count++ % MONITOR_EVERY_WINDOWS == 0){
             char line[MONITOR_MAX_LEN];
             int32_t yaw = imu_ok ? app->imu_feat.yaw_mdeg / 1000 : 0;
-            if(monitor_line(window, &app->health, yaw, walking, line, sizeof(line)) > 0){
+            size_t length = app->backup ? monitor_backup_line(window, &app->health, yaw, walking, line, sizeof(line))
+                                        : monitor_line(window, &app->health, yaw, walking, line, sizeof(line));
+            if(length > 0){
                 app->hooks.print(app->hooks.context, line);
             }
         }

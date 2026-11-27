@@ -16,6 +16,10 @@ target_compile_options(core PRIVATE ${STRICT_FLAGS})
 
 add_executable(fpv app/main.c drivers/rf_adc.c drivers/alert_out.c drivers/imu_i2c.c drivers/flash_log.c)
 set_source_files_properties(app/main.c drivers/rf_adc.c drivers/alert_out.c drivers/imu_i2c.c drivers/flash_log.c PROPERTIES COMPILE_OPTIONS "${STRICT_FLAGS}")
+option(FPV_BACKUP "one AD8317 module instead of the two sector boards" OFF)
+if(FPV_BACKUP)
+    target_compile_definitions(fpv PRIVATE FPV_BACKUP)
+endif()
 target_link_libraries(fpv core pico_stdlib hardware_adc hardware_dma hardware_irq hardware_pwm hardware_clocks hardware_i2c hardware_flash hardware_sync hardware_watchdog)
 
 pico_enable_stdio_usb(fpv 1)
