@@ -12,7 +12,7 @@ typedef struct {
     uint32_t typed; // letters of ERASE seen so far
 } soak_t;
 
-typedef enum { COMMAND_NONE = 0, COMMAND_DUMP, COMMAND_ERASE } command_t;
+typedef enum { COMMAND_NONE = 0, COMMAND_DUMP, COMMAND_ERASE, COMMAND_MONITOR, COMMAND_TEST } command_t;
 
 void soak_init(soak_t *soak);
 

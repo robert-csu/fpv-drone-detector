@@ -39,5 +39,14 @@ command_t soak_command(soak_t *soak, int c){
         return COMMAND_NONE;
     }
     soak->typed = c == word[0] ? 1 : 0;
-    return c == 'd' ? COMMAND_DUMP : COMMAND_NONE;
+    switch(c){
+        case 'd':
+            return COMMAND_DUMP;
+        case 'm':
+            return COMMAND_MONITOR;
+        case 't':
+            return COMMAND_TEST;
+        default:
+            return COMMAND_NONE;
+    }
 }

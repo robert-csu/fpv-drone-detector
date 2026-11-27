@@ -15,6 +15,8 @@ typedef enum {
     LOG_WINDOW
 } log_type_t;
 
+typedef enum { LOG_AREA_EVENTS = 0, LOG_AREA_WINDOWS, LOG_AREA_COUNT } log_area_id_t;
+
 typedef enum { BOOT_POWER_ON = 0, BOOT_WATCHDOG, BOOT_AFTER_ERASE } boot_reason_t;
 
 typedef enum {

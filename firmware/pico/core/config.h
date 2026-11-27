@@ -94,4 +94,7 @@ ESTIMATE FROM DATASHEET | CHECK TESTING.md
 #define SOAK_STATUS_EVERY_MS 3600000u // one status entry an hour
 #define SOAK_ALERT_WINDOWS 100        // keep 10 s of full records when an alert starts
 #define SOAK_WATCHDOG_MS 2000         // restart if the main loop stops for this long
+#define APP_TEST_TIER_MS 30000u
+#define MONITOR_EVERY_WINDOWS 10
+
 #endif
