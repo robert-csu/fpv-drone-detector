@@ -1,6 +1,6 @@
 # Scenario specs
 
-Updated 2026-11-25, after Sprint 9. Each scenario is a synthetic stream (labeled `SYNTH`) fed to
+Updated 2026-11-26, after Sprint 13. Each scenario is a synthetic stream (labeled `SYNTH`) fed to
 the detector core at the 100 ms window rate, with expected outcomes. They are
 written here first; when a sprint starts, its rows become C files named
 `scenario_*.c` in this directory, mapped to `US-n` in `../TRACE.md` (not yet
@@ -51,6 +51,8 @@ Legend: **A** = reaches ALERT, **¬A** = never reaches ALERT, **D** = DEGRADED.
 | `tests/unit/test_fusion.c`, `scenario_fusion.c`, `scenario_fusion_hard.c` | US-3, US-4: turn and walking rules, and attempts to make motion hide a drone |
 | `tests/unit/test_imu_health.c`, `test_detect_confirm.c`, `scenario_imu_failure.c` | US-8 |
 | `tests/unit/test_window.c`, `test_window_builder.c`, `test_blocks.c`, `test_record.c`, `tests/replay_skeleton_test.sh` | samples to windows, lost blocks, the record format and replay |
+| `tests/unit/test_logfmt.c`, `test_soak.c` | the flash log format, what gets kept, USB commands |
+| `tests/unit/test_detect_report_quiet.c`, `test_imu_edges.c`, `test_requirements.c` | gaps found by mutation testing |
 
 Rows below not marked as built are not covered by a test.
 
@@ -147,8 +149,8 @@ Decision 2026-11-25 (learning sources away was replaced and never built).
 | ID | Stream | Expect |
 |---|---|---|
 | S9.1 | Worst-case block (all samples above threshold, max gaps) | features finish < 5 ms on the host cycle model |
-| S10.1 | Any scenario stream -> log -> replay | identical decisions; byte-identical re-log |
-| S10.2 | Log with corrupted record / truncated tail | read stops at last good record, count reported |
+| S10.1 | Any scenario stream -> log -> replay | identical decisions. **Partly built:** one window round-trips through the log as the same record. |
+| S10.2 | Log with corrupted record / truncated tail | damaged entries are skipped and reported. **Built** at unit level (`test_logfmt.c`). |
 | S11.1 | Change a threshold constant only in the config header | one-file edit changes behavior; nothing else needs to change |
 | S12.1 | Sign-of-life stream: dead board / railed / normal | prints the right diagnosis |
 
@@ -160,4 +162,4 @@ Decision 2026-11-25 (learning sources away was replaced and never built).
 | R3 | Narrow (1-3 window) dropouts inside a continuous dive | still A. **Partly built** (`scenario_dropouts.c`, Sprint 4f): single windows that fail the gate; every 2 s still gives 19.3 s, one in 4 is missed. Level drops to the floor and 2-3 window dropouts are not tested. |
 | R4 | ADC DC offset +/- 20 LSB | no ALERT from offset alone. **Built** (`scenario_adc_offset.c`). |
 | R5 | Timestamp jumps backward / u32 wrap | no crash; windows near the jump invalid |
-| R6 | Random garbage (fuzz-style) streams | never crash; outputs in range. **Partly built**; a real fuzz campaign is Sprint 13. |
+| R6 | Random garbage (fuzz-style) streams | never crash; outputs in range. **Done in Sprint 13** by a fuzz campaign that is not part of the repository; `test_detect_random.c` and `test_features_random.c` remain. |

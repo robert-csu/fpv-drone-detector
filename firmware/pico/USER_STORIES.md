@@ -1,6 +1,6 @@
 # Pico W firmware: user stories
 
-Updated 2026-11-25, after Sprint 9. Simulated numbers are as of that point.
+Updated 2026-11-26, after soak readiness and Sprint 13. Simulated numbers are as of that point.
 Every test (unit, scenario, property, ...) names the story it covers (`US-n`);
 `tests/TRACE.md` (not yet written) shows any story with no test. Numbers come
 from CLAUDE.md, DESIGN.md and TESTING.md; anything marked **[TBD]** is a
@@ -102,7 +102,7 @@ level. **Tier** = how urgently the device reports an alert (US-6).
 ### US-7 Never silently lose data
 - Over >= 60 s continuous run: 0 lost blocks
 - A lost block is counted and its window marked unusable, so it never counts toward the confirm window
-- Built: lost DMA blocks and ADC overflows counted. No ring buffer or sequence numbers yet.
+- Built: lost DMA blocks and ADC overflows counted and written to the flash log hourly. No ring buffer or sequence numbers.
 
 ### US-8 Keep working if the IMU fails
 - Given 3 bad reads in a row (failed or frozen) or no IMU at boot
@@ -125,8 +125,8 @@ Decision 2026-11-25 (replaces learning sources away).
 
 ### US-10 Record and replay any run
 - The Pico prints one text line per window; `replay` on the same lines produces the same states
-- Needed for the soak: a checksummed log in flash that survives power loss, readable over USB afterwards
-- Not built: checksums, a binary log, flash storage; the IMU is not recorded, so replay cannot reproduce fusion or IMU loss
+- Built for the soak: a checksummed log in flash (every event and hourly status; full records while walking and around alerts, about 54 minutes), readable over USB
+- Not built: exact replay from the flash log (records have gaps, and the IMU is not recorded)
 
 ### US-11 Calibration and thresholds in one place
 - Constants are in `core/config.h`; changing them needs no other edit
@@ -138,6 +138,6 @@ Decision 2026-11-25 (replaces learning sources away).
 
 ## Open questions
 - Does the chosen battery bank keep the Pico powered at low current and while its charger is plugged or unplugged?
-- What exactly the flash log keeps (it cannot hold every window for 48 h)
+- Is 54 minutes of full records enough for the town outing and the alerts at home?
 - Confirm the suggested defaults: tier 3 at 0.8 dB/s, walking limit 1.0 dB/s, no "all clear" cue
 - City walking: decide after real recordings

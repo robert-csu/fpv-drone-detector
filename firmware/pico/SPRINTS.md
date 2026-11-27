@@ -1,6 +1,6 @@
 # Pico W firmware: sprint plan
 
-Updated 2026-11-25. Each sprint delivers **one working behavior** end to end
+Updated 2026-11-26. Each sprint delivers **one working behavior** end to end
 (stream in -> decision out on the host), not a set of files. Code appears
 only as the minimum needed to make that sprint's tests pass; modules
 (`ring`, `features`, ...) grow sprint by sprint and are never written ahead
@@ -27,10 +27,11 @@ IDs (S1.1, R1, ...): `tests/scenarios/SCENARIOS.md`.
 | 8 Fusion | **done** (host) | motion can lower an alert to tier 1, never silence it; see Sprint 8 |
 | 9 IMU failure | **done** (host) | radio only after 5 s, confirm window doubled; see Sprint 9 |
 | 14 Port to the Pico | **done** (build only) | `fpv.uf2` builds; never run on hardware |
-| Soak readiness | next | new, required for the 48 h soak (watchdog, restart cause, flash log) |
+| Soak readiness | **done** (host) | watchdog, restart cause, flash log; see Soak readiness |
 | 10 No data loss | part | lost DMA blocks counted; no queue |
-| 11 Record and replay | part, **now required** | text records and replay; needs a checksummed flash log |
-| 12 Sign-of-life, 13 Robustness | to do | |
+| 11 Record and replay | part | flash log with checksums and text records; replay of a dump is approximate |
+| 12 Sign-of-life | to do | optional |
+| 13 Robustness | **done** (host) | one bug found and fixed, test gaps closed; see Sprint 13 |
 | 15 On the real Pico | to do | from 2026-11-28 |
 | 16 RF boards and field | to do | waiting for the boards |
 | Learn away static sources | **replaced, not built** | a short tier-1 buzz takes its place (see Decisions) |
@@ -364,13 +365,18 @@ Tiers go up at once and down only after 3 s. A silenced signal wakes only if 3 d
 **Results (simulation), first beep before arrival:** working 19.7 s; 0.2 s dropout 19.2 s; absent, frozen or dying mid-dive about 16 s; random garbage with false turns 13.6 s.
 **Limits:** random garbage is not recognized as a fault (it can only lower alerts to tier 1). `replay` does not know the IMU was lost, so it uses the 3 s window. That the loop never hangs relies on I2C timeouts and is not tested.
 
-## Soak readiness (new, required)
+## Soak readiness — DONE (host)
 **Goal:** the 48 h soak can survive a hang or power cut and leaves evidence.
-**Stories:** US-5, US-7.
-**To build:** hardware watchdog; the restart cause at start-up (power-on or watchdog); an hourly status entry with uptime and counts of faults, lost blocks and overflows; all of it kept in flash (with Sprint 11) and printed over USB afterwards.
-**Space:** the Pico W has 2 MB of flash. Full text records are about 35 MB a day, so they cannot all be kept. Proposed: every event (boot, tier change, fault, hourly status); full-rate records only around alerts and while the IMU says the wearer is walking (so the town outing is captured without a button); a short summary otherwise.
-**Hazard to design for:** erasing or writing flash stalls the processor with interrupts off. The ADC DMA must be stopped around it (and the window marked unusable), or its interrupt is late and the DMA writes past its buffer.
-**Check early:** some battery banks switch off at low current, or blink their output when the charger is plugged or unplugged. Either would restart the Pico during the soak. Run the Pico from the bank for a few hours and plug and unplug the charger.
+**Stories:** US-5, US-7, US-10.
+**As built:** `core/logfmt.[ch]` (32-byte entries with CRC-16, an append-only area), `core/soak.[ch]` (what to keep, USB commands), `drivers/flash_log.[ch]`, a 2 s watchdog in `main.c`.
+- **Events area, 128 KB (4096 entries):** each start with its cause (power-on, watchdog, after erase) and a start number, tier changes, sensor faults and recoveries, an hourly status.
+- **Windows area, 1 MB (32768 entries, about 54 minutes):** full records while the IMU says the wearer is walking, and 10 s when tier 2 or 3 begins. When full it stops, so nothing earlier is overwritten.
+- **Over USB:** `d` sends the log; the word `ERASE` restarts and wipes it. Erasing happens only before capture starts; single-page writes happen during capture.
+**Tests:** `test_logfmt.c` (published CRC value, every single-bit error, torn writes, random entries), `test_soak.c`.
+**Before first use:** type `ERASE` once; the flash may still hold old MicroPython files.
+**Limits:** saved windows have gaps, so replaying a dump shows what the signals did but does not reproduce the Pico's decisions; the IMU is not recorded; a full log area is not reported.
+**Not verified:** the flash driver, watchdog, restart cause and write timing have never run on hardware.
+**Check early:** some battery banks switch off at low current, or blink their output when the charger is plugged or unplugged. Either would restart the Pico during the soak.
 
 ## Sprint 10: No silent data loss (ring buffer)
 **Goal:** the capture to analysis hand-off has the no-drop guarantee and accounts for any loss.
@@ -407,16 +413,20 @@ Tiers go up at once and down only after 3 s. A silenced signal wakes only if 3 d
 - Harden: boundary values of each diagnosis class.
 **Done when:** the audit script is part of `run_all_tests.sh`.
 
-## Sprint 13: Robustness gate (host-only, before touching hardware)
+## Sprint 13: Robustness gate — DONE (host)
 **Goal:** prove the core, not just exercise it. No new features.
-**TDD / activities (each must pass; failures spawn a red test first)**
-- Mutation testing on `core/`: every surviving mutant gets a new test that kills it (Sprint 2 already did this by hand for the trend rule).
-- Fuzz campaign (libFuzzer or AFL++) on `detect_step`, the log parser, and the ring, with sanitizers, for a fixed time budget (e.g. 30 min each) plus a seeded corpus.
-- 48 h simulated soak, u32 millisecond wrap, accumulators, the learn and latch timers across their full range.
-- `clang-tidy`, `cppcheck`, `gcc -fanalyzer` clean.
-- WCET model: worst-case input per function; stack usage and static RAM budget (`-fstack-usage`, `size`).
-- Full adversarial list from `SCENARIOS.md` robustness section (R1-R6).
-**Done when:** zero surviving mutants (or each justified), zero sanitizer/analyzer findings, budgets met.
+**Results (2026-11-25):**
+
+| Check | What ran | Result |
+|---|---|---|
+| static analysis | cppcheck, clang-tidy (bugprone, cert, analyzer), gcc -fanalyzer | one real bug: `replay` wrapped numbers too big for 32 bits, so 4294969010 was read as 1714 (a strong signal). Fixed with new replay tests. Remaining warnings: ignored `fprintf` results and one repeated branch in `alert.c` |
+| fuzzing (libFuzzer, ASan, UBSan) | four targets, 150 s each: window pipeline, raw samples, IMU, log entries; about 2.8 million runs | no crashes, overflows or broken invariants |
+| mutation testing | 493 single changes to `core/` and `config.h` | 451 caught (91%); after three new test files 488 (99%) |
+| memory | ARM build | static RAM about 40 KB of 264 KB; largest stack frame 448 bytes (`main`) of a 2 KB stack |
+
+**Gaps the mutations found (tests were missing, the code was right):** a rise seen only between Wi-Fi bursts was never checked to reach the tier logic; the exact IMU limits (45 degrees, 2 s, step re-arm and spacing, motor settle, ignoring falls and impacts); and values that were promised, such as giving up on the IMU after 5 s, which could be changed without any test failing. Added: `test_detect_report_quiet.c`, `test_imu_edges.c`, `test_requirements.c`.
+**The 5 survivors:** four changes that behave identically, and the IMU reset interval (tuning only).
+**Not done:** worst-case execution time and real stack depth (including `printf`) need the Pico; backward timestamps (R5) are untested; the fuzz and mutation scripts are not in the repository, so these figures cannot be re-run from it.
 
 ## Sprint 14: Port to the Pico — DONE (build only)
 **Goal:** the same core running in a Pico SDK build.
@@ -454,12 +464,12 @@ Tiers go up at once and down only after 3 s. A silenced signal wakes only if 3 d
 
 ## Ordering, dependencies, and the cut line
 ```
-done (host):   S0 S1 S2 S3 S4a-f S5 S6 S7 S8 S9 S14
-no hardware:   soak readiness with S11 -> S13 -> S12 -> S10
+done (host):   S0 S1 S2 S3 S4a-f S5 S6 S7 S8 S9 S13 S14, soak readiness
+optional:      S12 (no hardware); S10 only if S15 shows lost blocks
 needs Pico:    S15                       (from 2026-11-28)
 needs boards:  S16, walking recordings, the line-rate test, then the 48 h soak
 ```
-- Dec 10 is the deadline. Soak readiness, S11, S15 and S16 matter most; S10 only if S15 shows lost blocks.
+- Dec 10 is the deadline. S15 and S16 matter most.
 - The soak itself takes 48 hours, so it has to start by about Dec 7 at the latest.
 - **Deferred:** the small-rise rule (needs real recordings).
 - `tests/TRACE.md` and coverage measurement are still not done.
