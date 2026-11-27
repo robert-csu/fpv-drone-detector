@@ -28,7 +28,16 @@ all: $(BUILD)/selftest_pass $(BUILD)/selftest_fail $(BUILD)/selftest_empty $(UNI
 test: all
 	tools/run_all_tests.sh
 
+coverage:
+	tools/coverage.sh
+
+fuzz:
+	tools/fuzz/run.sh
+
+mutate:
+	tools/mutate.py
+
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all test clean
+.PHONY: all test coverage fuzz mutate clean

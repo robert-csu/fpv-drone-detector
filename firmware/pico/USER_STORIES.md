@@ -27,7 +27,9 @@ level. **Tier** = how urgently the device reports an alert (US-6).
   "learn them away" was replaced on 2026-11-25 and never built.
 - **Motion may lower an alert to tier 1 but never silences it** (US-4).
 - **Fault handling is required for the 48 h soak** (US-5, US-8).
-- **Soak setup:** the Pico runs on its own from a battery bank that charges the whole time, except for one outing into town. Its log must be kept in flash.
+- **Soak setup:** the Pico runs on its own on external power that stays connected, except for one outing into town. Its log must be kept in flash.
+- **No built-in battery** (decided 2026-11-26): the prototype is powered externally.
+- **Fallback radio:** if the custom boards are late, one AD8317 module and one antenna (front sector only), with much shorter range and no direction.
 - Hardware physics limits that no software fixes: an energy detector adds
   powers, so a drone much weaker than a nearby static source is masked; a
   hovering drone present from power-on is indistinguishable from a camera;
@@ -110,9 +112,9 @@ level. **Tier** = how urgently the device reports an alert (US-6).
 - US-4 still holds: simulated first beep about 16 s before arrival with no IMU
 - Limit: random garbage values are not recognized as a fault
 
-### US-9 Don't drain the battery
+### US-9 Keep up with the samples
 - Compute per 10 ms block < 10 ms with >= 2x margin (target on-device: < 5 ms) [not measured]
-- Runtime estimate ~4.5 h on 1200 mAh (to be re-measured, not assumed). The 48 h soak runs from a charging battery bank (US-5).
+- Battery runtime is out of scope: the prototype is powered externally (2026-11-26)
 
 ### US-13 Don't keep alarming me about a source that was already there
 Decision 2026-11-25 (replaces learning sources away).
@@ -133,11 +135,10 @@ Decision 2026-11-25 (replaces learning sources away).
 - Initial values are datasheet estimates (`P = V/0.0309 - 74.7`) and guesses, labeled as such
 
 ### US-12 Know whether a sensor board is alive
-- The records already show raw readings per sector, and a dead board is reported as DEGRADED with its reason
-- Not built: a dedicated sign-of-life mode with dBm values
+- Built: sending `m` over USB shows each sector's voltage, level and health once a second; a dead board is also reported as DEGRADED with its reason
 
 ## Open questions
-- Does the chosen battery bank keep the Pico powered at low current and while its charger is plugged or unplugged?
+- Does the chosen power source stay on at low current, and while its own charger is plugged or unplugged?
 - Is 54 minutes of full records enough for the town outing and the alerts at home?
 - Confirm the suggested defaults: tier 3 at 0.8 dB/s, walking limit 1.0 dB/s, no "all clear" cue
 - City walking: decide after real recordings

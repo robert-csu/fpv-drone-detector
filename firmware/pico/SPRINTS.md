@@ -12,7 +12,7 @@ IDs (S1.1, R1, ...): `tests/scenarios/SCENARIOS.md`.
 | Sprint | Status | Notes |
 |---|---|---|
 | 0 Walking skeleton | **done** | host build is a `Makefile`; the `pico_w` CMake target moved to Sprint 14 (cmake and the ARM toolchain are not installed); break-and-restore check skipped by choice |
-| 1 Strong continuous signal | **done**, committed | open: coverage not measured, `tests/TRACE.md` not written |
+| 1 Strong continuous signal | **done**, committed | coverage and `tests/TRACE.md` done on 2026-11-26 |
 | 2 Rising trend | **done** | the 16 s target is not met in simulation (13.1 s at 40 m/s); see Sprint 2 |
 | 3 Reject Wi-Fi (duty gate) | **done** | the gate stops 60% and 90% duty at -10 dBm and rising bursty traffic; the real limit is above 95% duty; see Sprint 3 |
 | 4a Baseline tracking | **done** | per-sector baselines; drift and 6 dB mismatch stay within 1 s; see Sprint 4a |
@@ -30,7 +30,7 @@ IDs (S1.1, R1, ...): `tests/scenarios/SCENARIOS.md`.
 | Soak readiness | **done** (host) | watchdog, restart cause, flash log; see Soak readiness |
 | 10 No data loss | part | lost DMA blocks counted; no queue |
 | 11 Record and replay | part | flash log with checksums and text records; replay of a dump is approximate |
-| 12 Sign-of-life | to do | optional |
+| 12 Sign-of-life | **done** (host) | `m` over USB; see Sprint 12 |
 | 13 Robustness | **done** (host) | one bug found and fixed, test gaps closed; see Sprint 13 |
 | 15 On the real Pico | to do | from 2026-11-28 |
 | 16 RF boards and field | to do | waiting for the boards |
@@ -66,6 +66,8 @@ From the user's review of simulated scenarios:
 **48 h soak setup (answered 2026-11-25):** the Pico runs **on its own**, powered by a portable battery bank that is charging the whole time, except for one outing into town. No laptop records it, so the log must live in the Pico's flash.
 **Open:** alarm rates when walking in a city (see below).
 **Pairs this hardware cannot tell apart:** a camera at power-on and a hovering drone; walking to a camera and walking to a drone.
+**Power (2026-11-26):** the prototype is powered externally; there is no built-in battery, so battery runtime is out of scope.
+**Fallback radio (2026-11-26):** the custom boards may not arrive in time. Backup: one AD8317 module and one antenna per device (Pico: front sector only), antennas due 11/28, modules 12/2. The firmware changes are to be made on a `backup-ad8317` branch.
 **City walking is unsolved.** Simulated alarm rates ran from 0 to over 50 per hour depending almost entirely on assumed numbers of steady sources and Wi-Fi activity. Several extra filters were tried and rejected: each cut alarms only by also losing drones. Real walking recordings (Sprint 16) come before any redesign. An untested idea: look for the analog video line rate (about 15.7 kHz) in the detector output.
 
 ## Rules every sprint follows (TDD loop and Definition of Done)
@@ -402,16 +404,15 @@ Tiers go up at once and down only after 3 s. A silenced signal wakes only if 3 d
 - Harden: metamorphic: replaying in chunks of different sizes gives the same output; convert scenario streams into the first golden files.
 **Done when:** the replay equivalence test passes for all prior scenarios.
 
-## Sprint 12: Sign-of-life and configuration check
-**Goal:** a board bring-up mode and a guarantee that tuning is a one-file change.
-**Stories:** US-11, US-12.
-**Scenarios:** S11.1, S12.1.
-**TDD**
-- Red (unit): diagnosis text/state for dead, railed, noise-only, and normal inputs; formatting of dBm values; a test that greps the tree and fails on any threshold literal outside `config.h`.
-- Red (scenario): changing one constant changes behavior and nothing else needs editing.
-- Green: sign-of-life mode as a pure function from block stats to a diagnosis; config audit script.
-- Harden: boundary values of each diagnosis class.
-**Done when:** the audit script is part of `run_all_tests.sh`.
+## Sprint 12: Sign-of-life and testable application — DONE (host)
+**Goal:** a board bring-up mode, and tests for the decisions that were buried in `main.c`.
+**Stories:** US-6, US-8, US-12.
+**As built:**
+- `core/app.[ch]` holds everything the firmware decides: fault chirps, switching fusion off, what is printed and logged, IMU resets, the outputs. `app/main.c` only moves data between the drivers and it.
+- `core/monitor.[ch]`: sending `m` over USB replaces the records with one line a second giving each sector's voltage, level and health, the IMU yaw and whether it sees walking.
+- Sending `t` forces tier 1, 2, 3, then off, for 30 s at most, to check the beeper and motor.
+**Tests:** `test_app.c` (with the hardware replaced by lists of what it was asked to do), `test_monitor.c`.
+**Not built:** the planned audit that fails on a threshold written outside `config.h`; `test_requirements.c` only pins the promised values.
 
 ## Sprint 13: Robustness gate — DONE (host)
 **Goal:** prove the core, not just exercise it. No new features.
@@ -421,18 +422,18 @@ Tiers go up at once and down only after 3 s. A silenced signal wakes only if 3 d
 |---|---|---|
 | static analysis | cppcheck, clang-tidy (bugprone, cert, analyzer), gcc -fanalyzer | one real bug: `replay` wrapped numbers too big for 32 bits, so 4294969010 was read as 1714 (a strong signal). Fixed with new replay tests. Remaining warnings: ignored `fprintf` results and one repeated branch in `alert.c` |
 | fuzzing (libFuzzer, ASan, UBSan) | four targets, 150 s each: window pipeline, raw samples, IMU, log entries; about 2.8 million runs | no crashes, overflows or broken invariants |
-| mutation testing | 493 single changes to `core/` and `config.h` | 451 caught (91%); after three new test files 488 (99%) |
+| mutation testing | single changes to `core/` and `config.h` | **being re-measured:** the first run reported 91%, then 99%, but it did not check that unbroken tests pass and is too high |
 | memory | ARM build | static RAM about 40 KB of 264 KB; largest stack frame 448 bytes (`main`) of a 2 KB stack |
 
 **Gaps the mutations found (tests were missing, the code was right):** a rise seen only between Wi-Fi bursts was never checked to reach the tier logic; the exact IMU limits (45 degrees, 2 s, step re-arm and spacing, motor settle, ignoring falls and impacts); and values that were promised, such as giving up on the IMU after 5 s, which could be changed without any test failing. Added: `test_detect_report_quiet.c`, `test_imu_edges.c`, `test_requirements.c`.
 **The 5 survivors:** four changes that behave identically, and the IMU reset interval (tuning only).
-**Not done:** worst-case execution time and real stack depth (including `printf`) need the Pico; backward timestamps (R5) are untested; the fuzz and mutation scripts are not in the repository, so these figures cannot be re-run from it.
+**Not done:** worst-case execution time and real stack depth (including `printf`) need the Pico; backward timestamps (R5) are untested. The checks can be repeated with `make fuzz` and `make mutate`.
 
 ## Sprint 14: Port to the Pico — DONE (build only)
 **Goal:** the same core running in a Pico SDK build.
 **Stories:** US-6, US-9.
 **As built:** `CMakeLists.txt`; `app/main.c` (one core); `drivers/rf_adc` (DMA ping-pong, re-armed in the interrupt, pins and divider as in `adc_rate_check.py`), `alert_out`, `imu_i2c`; `core/window.[ch]` (samples to windows), `core/blocks.[ch]` (which DMA block to read, how many were lost), `core/record.[ch]` (one text line per window; `replay` reads it and skips `#` lines). About 46 KB of program and 40 KB of RAM.
-**Changed from the plan:** GPIO14 and 15 share a PWM unit, so the motor is switched on and off and only the beeper uses PWM. No host test doubles for the drivers and no wiring test against `replay`. The Pico build is not part of `run_all_tests.sh`.
+**Changed from the plan:** GPIO14 and 15 share a PWM unit, so the motor is switched on and off and only the beeper uses PWM. The wiring between drivers and logic is tested through `core/app` since Sprint 12; the drivers themselves have no host tests, and there is no wiring test against `replay`. The Pico build is not part of `run_all_tests.sh`.
 **Not verified:** nothing has run on a Pico.
 
 ## Sprint 15: On-target verification (needs the Pico, not the RF boards)
@@ -464,12 +465,13 @@ Tiers go up at once and down only after 3 s. A silenced signal wakes only if 3 d
 
 ## Ordering, dependencies, and the cut line
 ```
-done (host):   S0 S1 S2 S3 S4a-f S5 S6 S7 S8 S9 S13 S14, soak readiness
-optional:      S12 (no hardware); S10 only if S15 shows lost blocks
+done (host):   S0 S1 S2 S3 S4a-f S5 S6 S7 S8 S9 S12 S13 S14, soak readiness
+optional:      S10 only if S15 shows lost blocks
 needs Pico:    S15                       (from 2026-11-28)
+backup:        AD8317 one-sector build on its own branch (modules 12/2)
 needs boards:  S16, walking recordings, the line-rate test, then the 48 h soak
 ```
 - Dec 10 is the deadline. S15 and S16 matter most.
 - The soak itself takes 48 hours, so it has to start by about Dec 7 at the latest.
 - **Deferred:** the small-rise rule (needs real recordings).
-- `tests/TRACE.md` and coverage measurement are still not done.
+- `make test`, `make coverage`, `make fuzz` and `make mutate` repeat the checks.

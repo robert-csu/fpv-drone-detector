@@ -53,6 +53,7 @@ Legend: **A** = reaches ALERT, **¬A** = never reaches ALERT, **D** = DEGRADED.
 | `tests/unit/test_window.c`, `test_window_builder.c`, `test_blocks.c`, `test_record.c`, `tests/replay_skeleton_test.sh` | samples to windows, lost blocks, the record format and replay |
 | `tests/unit/test_logfmt.c`, `test_soak.c` | the flash log format, what gets kept, USB commands |
 | `tests/unit/test_detect_report_quiet.c`, `test_imu_edges.c`, `test_requirements.c` | gaps found by mutation testing |
+| `tests/unit/test_app.c`, `test_monitor.c` | the firmware's own decisions with the hardware replaced, and the sign-of-life line |
 
 Rows below not marked as built are not covered by a test.
 
@@ -152,7 +153,7 @@ Decision 2026-11-25 (learning sources away was replaced and never built).
 | S10.1 | Any scenario stream -> log -> replay | identical decisions. **Partly built:** one window round-trips through the log as the same record. |
 | S10.2 | Log with corrupted record / truncated tail | damaged entries are skipped and reported. **Built** at unit level (`test_logfmt.c`). |
 | S11.1 | Change a threshold constant only in the config header | one-file edit changes behavior; nothing else needs to change |
-| S12.1 | Sign-of-life stream: dead board / railed / normal | prints the right diagnosis |
+| S12.1 | Sign-of-life stream: dead board / railed / normal | prints the right diagnosis. **Built** (`test_monitor.c`, `test_app.c`). |
 
 ## Robustness extras (supporting US-1..US-5, from the adversarial list)
 | ID | Stream | Expect |
