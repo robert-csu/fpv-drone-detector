@@ -14,6 +14,7 @@ BURST_MARGIN_V = 0.05
 BEEPER_PIN = 14
 MOTOR_PIN = 15
 BEEPER_HZ = 2400
+CUES = True
 
 AWAY = "Phones and laptops at least 2 m away (or in airplane mode)."
 TESTS = {
@@ -106,11 +107,28 @@ def stats(b, burst_level):
     return (volts(mean), volts(lo), volts(hi), volts((sq / N) ** 0.5) * 1000, above * 100 / N)
 
 
-def countdown(name, secs, msg):
-    print("# NEXT {} ({} s): {}".format(name, secs, msg))
+def chirp(count, on_ms, off_ms):
+    for _ in range(count):
+        beeper.duty_u16(32768)
+        time.sleep_ms(on_ms)
+        beeper.duty_u16(0)
+        time.sleep_ms(off_ms)
+
+
+def countdown(number, name, secs, msg):
+    print("# NEXT step {} {} ({} s): {}".format(number, name, secs, msg))
+    t0 = time.ticks_ms()
+    if CUES:
+        chirp(number, 150, 250)
     for s in range(COUNTDOWN_S, 0, -1):
         print("# starting in {}".format(s))
-        time.sleep(1)
+        wait = (COUNTDOWN_S - s + 1) * 1000 - time.ticks_diff(time.ticks_ms(), t0)
+        if s == 1 and CUES:
+            wait -= 600
+        if wait > 0:
+            time.sleep_ms(wait)
+    if CUES:
+        chirp(1, 600, 0)
     print("# GO {}".format(name))
 
 
@@ -207,13 +225,15 @@ def run(test=TEST):
     levels = [65535, 65535]
     s = {}
     try:
-        for name, secs, msg, act in steps:
-            countdown(name, secs, msg)
+        for number, (name, secs, msg, act) in enumerate(steps, 1):
+            countdown(number, name, secs, msg)
             actuators(act)
             s[name] = summarize(run_step(name, secs, start, levels))
             actuators("")
             if name == "idle":
                 levels = [int((s["idle"][ch]["mean"] + BURST_MARGIN_V) * 65535 / VREF) for ch in (0, 1)]
+        if CUES:
+            chirp(3, 80, 80)
     finally:
         actuators("")
 
