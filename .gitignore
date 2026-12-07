@@ -6,3 +6,5 @@
 firmware/pico/build/
 firmware/pico/build-pico/
 .vscode/
+firmware/pico/build-backup/
+firmware/pico/build-silent/
