@@ -136,6 +136,10 @@ outputs_t app_outputs(app_t *app, uint32_t now_ms){
     if(app->faulty && tier <= TIER_1 && pattern_fault_beep(now_ms - app->fault_since)){
         out.beeper = 1;
     }
+    if(app->silent && app->test_tier == TIER_NONE){
+        out.beeper = 0;
+        out.motor = 0;
+    }
     app->motor_on = out.motor;
     return out;
 }

@@ -217,6 +217,45 @@ static void test_the_bench_tier_steps_round_and_ends(void){
     CHECK_EQ_INT(app.tier, TIER_NONE);
 }
 
+static void test_a_silent_alert_is_logged_but_not_sounded(void){
+    start();
+    app.silent = 1;
+    run(20, FLOOR, FLOOR);
+    forget();
+    run(CONFIRM_WINDOWS + 5, STRONG, FLOOR);
+    CHECK_EQ_INT(said("tier=3"), 1);
+    CHECK(n_events > 0);
+    CHECK_EQ_INT(app.tier, TIER_3);
+    CHECK_EQ_INT(app_outputs(&app, 10500).motor, 0);
+    CHECK_EQ_INT(app.motor_on, 0);
+    CHECK_EQ_INT(beeps(10000, 1000), 0);
+}
+
+static void test_a_silent_fault_is_logged_but_not_chirped(void){
+    start();
+    app.silent = 1;
+    run(20, FLOOR, FLOOR);
+    forget();
+    run(HEALTH_FAIL_WINDOWS, 0, FLOOR);
+    CHECK_EQ_INT(said("rf-front=1"), 1);
+    CHECK(app.faulty);
+    CHECK_EQ_INT(beeps(app.fault_since, 1000), 0);
+    CHECK_EQ_INT(beeps(app.fault_since + FAULT_REPEAT_MS, 1000), 0);
+}
+
+static void test_the_bench_tier_still_sounds_when_silent(void){
+    start();
+    app.silent = 1;
+    run(20, FLOOR, FLOOR);
+    app_command(&app, 't', now_ms);
+    app_command(&app, 't', now_ms);
+    app_command(&app, 't', now_ms);
+    CHECK_EQ_INT(app.test_tier, TIER_3);
+    CHECK_EQ_INT(beeps(now_ms, 1000), 4);
+    app_outputs(&app, now_ms + APP_TEST_TIER_MS);
+    CHECK_EQ_INT(beeps(now_ms + APP_TEST_TIER_MS, 1000), 0);
+}
+
 static void test_dump_and_erase_are_left_to_the_caller(void){
     start();
     CHECK_EQ_INT(app_command(&app, 'd', 0), COMMAND_DUMP);
@@ -238,6 +277,9 @@ int main(void){
     test_full_records_are_kept_only_while_walking();
     test_sign_of_life_replaces_records();
     test_the_bench_tier_steps_round_and_ends();
+    test_a_silent_alert_is_logged_but_not_sounded();
+    test_a_silent_fault_is_logged_but_not_chirped();
+    test_the_bench_tier_still_sounds_when_silent();
     test_dump_and_erase_are_left_to_the_caller();
     return harness_exit();
 }
