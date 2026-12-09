@@ -93,6 +93,10 @@ int main(void){
     imu_i2c_init();
     window_builder_init(&builder);
     start_app();
+#ifdef FPV_SILENT
+    app.silent = 1;
+    puts("# SILENT build: alerts logged, not sounded");
+#endif
     rf_adc_start();
     watchdog_enable(SOAK_WATCHDOG_MS, true);
 

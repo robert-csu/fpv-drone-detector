@@ -41,6 +41,7 @@ typedef struct {
     uint32_t monitor_count;
     alert_tier_t test_tier;
     uint32_t test_until;
+    int silent;
 } app_t;
 
 void app_init(app_t *app, app_hooks_t hooks, boot_reason_t reason, uint32_t boot_number);
