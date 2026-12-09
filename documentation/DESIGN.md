@@ -1,14 +1,14 @@
 # FPV Drone Detector: Design Document (M2)
 
-CS 370 term project, Robert O'Neil and Alex. Date: 2026-10-27.
+CS 370 term project, Robert O'Neil and Alex. Date: 2026-10-27 (M2); final revision 2026-12-08.
 
 **User and problem (from the memo).** A civilian who needs about 20 s of warning to reach shelter before a combat FPV drone arrives. At the 40 m/s attack-dive speed that means detecting the drone's 5.8 GHz video downlink at about 800 m. The device is a passive receiver. It cannot jam or transmit, and it has no network dependence.
 
-**Status of this document.** Nothing here has run on a Pi 4. What exists today: the IMU, beeper and haptic motor, validated on a Pico W breadboard (MicroPython); a Pico prototype of the capture-ring-analysis-storage pipeline (`firmware/pico/pipeline_demo.py`); and two custom RF sector boards ordered from JLCPCB on 2026-10-13. Everything below about the Pi 4 C implementation is a design, and every number marked "target" is a commitment, not a result.
+**Status of this document.** Sections 1–8 are the M2 design as submitted on 2026-10-27, kept so the changes are visible. The working device is the Pico W build: two custom LTC5582 RF sector boards, the MPU-6050 IMU, the beeper and haptic motor on a perfboard carrier, and bare-metal C firmware in `firmware/pico/`. Wherever the build differs from sections 1–8, section 9 records what changed, why, and what it cost.
 
 ## 1. Architecture
 
-The graded platform is a Raspberry Pi 4 running Raspberry Pi OS, with the systems core in C17 (`-Wall -Wextra -Werror`). The Pico W build is a pocket variant that shares the sensing hardware and detection rules but is not the graded target (see section 5).
+**M2 plan, superseded (see §9.1):** the graded platform is a Raspberry Pi 4 running Raspberry Pi OS, with the systems core in C17 (`-Wall -Wextra -Werror`). The Pico W build is a pocket variant that shares the sensing hardware and detection rules but is not the graded target (see section 5).
 
 ```
 HARDWARE            KERNEL                  USER SPACE (each box is one process; T = thread)
@@ -120,7 +120,7 @@ Raw IMU and raw RF bursts are not stored continuously (60 GB for 48 h of RF at f
 | RF boards in hand and verified | Ordered 2026-10-13 (JLCPCB order XZ2026101401469); bench bring-up per `TESTING.md` Phase 0 is not yet recorded | Until bring-up passes, the RF half of the pipeline is untested. The IMU is the only sensor verified so far (0 I2C errors over about 30 s with the motor running). |
 | Custom LTC5582 sector boards for the soak and demo | **Fallback** if they are late (JLCPCB estimate on 2026-11-26: dispatch Dec 3): two off-the-shelf AD8317 modules, `PARTS.md` | No LNA or filter, so far shorter range (estimate about 10 m or less at 25 mW) and more interference. Output is inverted, so conversion and thresholds must be redone. Untested. |
 
-**Platform note.** The course handout lists Linux Pis; the Pico W was approved verbally ("any Raspberry Pi") but not in writing. All graded mechanisms live on the Pi 4. The Pico code stays MicroPython (not graded as the product) and is a proof of concept for the ring and storage ideas (its 30 s run is a no-drop and read-back-from-flash demo).
+**Platform note.** The course handout lists Linux Pis; the Pico W was approved verbally ("any Raspberry Pi") but not in writing. M2 planned for the graded mechanisms to live on the Pi 4 and the Pico to stay a MicroPython prototype. The final device is the Pico W running C firmware; see §9.1.
 
 ## 6. Evaluation plan
 
@@ -139,13 +139,14 @@ Raw IMU and raw RF bursts are not stored continuously (60 GB for 48 h of RF at f
 
 ## 7. Ownership map
 
-| Subsystem | Owner (first author, answerable at defense) |
+| Subsystem | Owner |
 |---|---|
-| RF sector boards, bring-up and calibration curve; MCP3008 and IMU capture threads; `rf_ring` / `imu_ring` (F); detection features and state machine; alerter and driver module | Robert |
-| Supervisor, heartbeat and restart policy (E); log format, writer and recovery (D); shm control page; fault-injection and replay harness; `fpvd status` CLI and soak tooling | Alex |
-| Cross-review: each partner reviews the other's diffs at every milestone | Both |
+| Hardware: RF sector PCB design, perfboard carrier, wiring, actuator and sensor bring-up tests | Robert and Alex, jointly |
+| Pico W firmware (`firmware/pico/`): ADC/DMA capture, IMU driver, detection, fusion, alerting, flash log, soak tooling, host test suite | Robert |
+| Pi port of the firmware (location pending Alex) | Alex |
+| Cross-review | Robert inspected Alex's perfboard soldering and found the RF power and ground lines swapped onto the opposite buses; it was fixed and the RF board then worked. Alex reviewed Robert's KiCad RF board layout and found traces that did not connect properly to their components; Robert fixed them before the board was sent to fabrication. |
 
-*This split is a proposal, not yet agreed with Alex.*
+M2 listed a different split as "a proposal, not yet agreed". The split above is the one that actually happened.
 
 ## 8. AI-use plan
 
@@ -158,3 +159,97 @@ Raw IMU and raw RF bursts are not stored continuously (60 GB for 48 h of RF at f
 - `tools/check_no_network.sh` (to be written) fails if `src/` mentions `AF_INET`, `curl`, `http`, `anthropic` or `openai`, or if the built binaries link `libcurl` or `libssl` (checked with `ldd`). Today `firmware/` has no `network`, `socket`, or request-library imports; this is already true of the existing Pico scripts.
 - The soak runs with the network interface down (`ip link set eth0 down`, Wi-Fi blocked with `rfkill`), and the soak log records that state at startup. `strace -f -e trace=network` on the running system, captured once, shows only `AF_UNIX`.
 - `CLAUDE.md` states the no-runtime-model rule, and `PROMPTLOG.md` (to be started) records the prompts and decisions per partner. Transcripts are copied out at every milestone.
+
+## 9. Changelog: what the M2 version got wrong
+
+Each entry gives what M2 planned, what was built, why it changed, and what the change costs.
+
+### 9.1 Platform
+- **M2:** Pi 4 multi-process C daemon is the graded product. Pico W is a MicroPython side prototype.
+- **Built:** The device firmware is bare-metal C17 on the Pico W (pico-sdk, one core). Alex is porting it to the Pi.
+- **Why:** Each partner needed their own prototype. Robert kept the Pico and gave Alex the Pi 4, since the Pi seemed easier for someone new to Raspberry Pis. Over the semester the Pico became the main device: the bring-up test scripts were easier to port to it, and its size fits the pocket-carry idea better than a Pi 4. The Pico code plan started in MicroPython because the language requirement was misread. The handout requires C for the systems core, so it was written in C.
+- **Cost:** There is no Linux on the Pico, so it can't run separate processes. A multi-process design would have allowed a more complex system, with faults isolated per process and more detailed reporting. The Pico also has no filesystem (so no `fsync`), no RSS to report and no wall clock. Sections 9.4–9.6 cover what replaced each one. Switching from MicroPython to C itself cost little, since C was the more familiar language.
+
+### 9.2 RF sampling
+- **M2:** MCP3008 over SPI, 10 bursts/s of 128 conversions, with a known blind spot for gaps under about 36 µs.
+- **Built:** The Pico's internal 12-bit ADC sampling both sectors continuously (round-robin, 2 × 250 ksps), with DMA into two 10 ms ping-pong buffers.
+- **Why:** There wasn't time to buy and integrate an MCP3008, and the Pico's built-in ADC was already on the board. It also turned out to be the better choice. It samples at 500 ksps total (250 ksps per sector), compared with about 28 ksps per channel for the MCP3008, which makes the short gaps between Wi-Fi packets visible. An FPV video link transmits continuously, while Wi-Fi in the same 5.8 GHz band is bursty, so the fraction of time the signal is off is one of the main ways the detector tells them apart.
+- **Cost:** The soak logs show unexplained "railed" faults. At many power-ons, the front or back sector reads 4000 counts or more for about 3–10 s, then recovers. Once, about 65 min into a run, the front sector railed for 223 s (t=3,910,904 to 4,134,104 ms) with no transmitter nearby, and detection ran on the back sector only during that time. The cause has not been found. The Pi has no analog inputs, so the Pi port needs an external ADC, which brings back the MCP3008 problem.
+
+### 9.3 Mechanism F: no-drop sampling
+- **M2:** Lock-free SPSC rings in shared memory with per-record sequence numbers. When the ring is full the producer drops the newest record and counts it.
+- **Built:** The DMA keeps writing; loss cannot be prevented, only detected.
+  - `blocks_take` compares the DMA completion count with the consumed count. A lapped block is counted as `lost`.
+  - An ADC FIFO overflow is counted and restarts the ADC.
+  - Either one discards the whole 100 ms window, so the detector never sees a window with a hole in it.
+  - The counts go into the STATUS heartbeat.
+- **Why:** Every 100 ms window has to cover exactly 10 back-to-back blocks. The gap fraction, the mean and the 5 s slope all assume evenly spaced, continuous samples. A window with a hole in it would show a dip that looks like the signal fading, which is the false trend this mechanism exists to prevent. So a window with any lost block is thrown away rather than repaired.
+- **Cost:** A discarded window clears the slope history, so the "approaching" rule is blind for 5 s while it refills. The "strong" rule works again on the next window.
+- **Evidence:**
+  - ADC FIFO overflows: 0 in every soak dump.
+  - One loss: 90 blocks (0.9 s) at boot 70, worst loop time 912 ms (`soak_dump_2026-12-08d.txt`, line 190). It was caused by dumping the log over USB right after plugging the device into the computer. The dump runs inside the main loop, so detection pauses while it prints.
+  - The loss was detected, counted and logged in the next STATUS entry, not hidden.
+  - The window log already holds 13,959 of its 32,768 slots, so dump time, and the gap it causes, grow as the log fills.
+
+### 9.4 Mechanism E: supervision
+- **M2:** Supervisor process with fork/exec, waitpid, heartbeat-based SIGKILL, restart backoff, systemd and `/dev/watchdog`.
+- **Built (Pico):** One main loop with a 2 s hardware watchdog. After a reset, the boot entry records `reason=watchdog`. I2C timeouts keep an unplugged sensor from hanging the loop.
+- **Why:** The Pico has no operating system, so there are no processes to supervise. The hardware watchdog covers the failure a supervisor exists for: the main loop hanging. The 2 s timeout is a round number well above the longest normal stall (a normal loop pass is at most about 4.3 ms; the longest real stall was a 0.9 s USB dump, which feeds the watchdog as it runs). It was not tuned further.
+- **Cost:** A watchdog catches a loop that stops, not one that keeps running but has stopped working correctly. A supervisor could check more than liveness.
+- **Evidence:** One watchdog reset in the logs (boot 20, `rehearsal_dump_2026-12-07.txt`, line 58). The cause has not been identified. The system rebooted and logged the reason as designed.
+- **Open:** Pending Alex: whether the Pi port has a supervisor process or relies on a watchdog.
+
+### 9.5 Mechanism D: storage
+- **M2:** Segment files, 10 records per `write()` plus `fdatasync()`, truncate at the first bad CRC on boot, delete the oldest segment when full.
+- **Built:**
+  - Two append-only raw flash areas: 128 KB of events (4,096 slots) and 1 MB of windows (32,768 slots).
+  - 32-byte slots, each with a CRC-16, one flash page program per entry, no batching.
+  - On boot, the write position is the first fully erased slot.
+  - A torn slot cannot be rewritten, so it stays and is reported as `# DAMAGED` when the log is dumped.
+  - When an area fills, new entries are dropped.
+  - ERASE runs through a watchdog reboot, so it happens before DMA and the watchdog start.
+- **Why:** The device loses power whenever it is unplugged, including every time it is moved from the wall outlet to a computer to dump the log. Entries batched in RAM would be lost on each unplug. Writing each entry to flash immediately means an unplug loses nothing that was already logged.
+- **Cost:** When the log area is full, new entries are dropped and nothing records that it happened. Reusing old slots would mean erasing flash while the device is running, and an erase pauses sampling.
+
+### 9.6 What is logged
+- **M2:** A continuous 10 Hz feature log, raw-burst dumps on each alert, and a text log with RSS in the heartbeat.
+- **Built:**
+  - Window records only for 10 s after an alert starts and while walking.
+  - Event entries: tier changes, RF sector fault and recovery, IMU calibrated, lost and back.
+  - A STATUS entry every hour: blocks, lost, overflows, worst loop time.
+  - A boot entry with boot number and reason.
+  - USB text output; no RSS (nothing is allocated at runtime).
+- **Why:** Logging every window at 10 Hz would fill the 1 MB window area in under an hour. Records are kept where they are needed for tuning. The 10 s after an alert starts shows whether the alert was a true or false positive. Walking records capture how nearby 5.8 GHz Wi-Fi sources look while the wearer moves, which is the data the walking rules are calibrated on.
+- **Cost:** The signal from before an alert is not saved. That is the part that would show whether the alert came from a short burst from a nearby 5.8 GHz device or from something else.
+
+### 9.7 Detection and fusion
+- **M2:** Rules (a) front/rear power swapping in step with a turn means a fixed source; (b) slope corrected for step jitter; (c) duty plus slope plus a 3 s confirm. Wi-Fi rejection "not designed yet".
+- **Built:**
+  - (c) as planned, using gap‰ with two gates: strict for strong signals, loose for approaching ones.
+  - Added a slow baseline, a quiet level (5th percentile), an adaptive "wobble" threshold, a miss penalty, alert tiers 1–3, and silencing of steady signals.
+  - (a) became: an alert within 8 s of a 45° turn drops to tier 1 unless it is 3 dB above the strongest level in the 30 s before the turn.
+  - (b) became: while walking, an alert drops to tier 1 unless it is rising at least 1 dB/s.
+- **Why:** A strict front/back ratio was not reliable because of interference between the two boards, so the IMU took over the job of recognising a fixed source such as a mounted router. The baseline, quiet level and wobble threshold were added because real signals are never clean: Wi-Fi bursts and slow drift had to be tolerated without raising alerts.
+- **Cost:**
+  - A drone that waits in place still transmits video, so it is detected. But a steady signal that never rises gets 10 s of tier 1 buzzing and is then silenced until it is 3 dB stronger.
+  - A real drone that appears within 8 s after the wearer turns, or while the wearer walks, is held at tier 1 unless it is 3 dB above the pre-turn level or rising at least 1 dB/s.
+
+### 9.8 Failure handling (replaces the §3 table where they differ)
+- **RF:** M2 planned "variance under 2 LSB for 5 bursts". Built: mean < 400 (low), ≥ 4000 (railed), or no spread (flat), 5 windows to fail, 20 windows to recover. The log line is `# EVENT t=… rf-front=<reason>`.
+- **IMU:** As planned (3 errors → reset, 5 s → lost, confirm window doubles, fusion off). Added: a frozen-sensor check. Differs from M2: nothing is logged at the reset, only at lost and back.
+- **Fault chirp:** As planned (3 chirps, repeated every 10 min). Added: suppressed while a tier 2–3 alert is sounding.
+- **Process rows (sampler, analyzer, alerter, supervisor):** don't apply on the Pico. Pending Alex for the Pi port.
+- **Clock:** milliseconds since boot only; there is no wall time.
+
+### 9.9 Hardware substitutions
+- **RF boards:** The custom LTC5582 sector boards were built and fitted, two per prototype. The AD8317 fallback was not needed.
+- **Carrier:** One soldered perfboard carrier holds the beeper and motor drivers and the connections to both RF boards, as planned.
+- **Power:** M2 planned a 1200 mAh LiPo with a USB-C charger for pocket carry. No battery is fitted; the device runs from USB power (a wall adapter or a computer). Cost: the prototype is not yet portable, so the pocket-carry use case is untested, and moving it between power sources reboots it.
+
+### 9.10 Evaluation plan
+- **M2:** `stress-ng`, `CLOCK_MONOTONIC` jitter, `/proc` RSS, `kill -9`, `strace` fdatasync counts.
+- **Built:** Measured with the device's own counters and logs instead: blocks lost and ADC overflows, worst loop time against the 10 ms budget, the RF and IMU fault events from the soak runs, and the host replay and scenario tests. Method and results are in EVALUATION.md.
+
+### 9.11 No-network proof
+- **M2:** `tools/check_no_network.sh` (never written); "only socket is AF_UNIX".
+- **Built:** The Pico firmware links no network code at all; the Wi-Fi driver (`cyw43`) is absent from `CMakeLists.txt`. Pending Alex for the Pi port.
