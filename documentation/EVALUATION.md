@@ -155,6 +155,7 @@ None of the runs on December 7–8 reached 48 hours. Each one ended when the dev
 ## 8. Limitations
 
 - Never tested against a real video transmitter, so there is no measured detection range, warning time or detection rate. Only false alarms were measured.
+- Fibre-optic FPV drones send no radio video link, so this passive RF detector cannot sense them at all. Only drones with a radio downlink are in scope.
 - No timing distribution, only the worst case.
 - Unexplained "railed" readings at most power-ons and once for 223 s.
 - The railed start-up reading can set off a real alert: in boot 68 a tier 3 alert sounded 8.6 s after power-on, while both sectors were still reading railed.
