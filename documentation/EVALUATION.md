@@ -54,6 +54,7 @@ No drone or video transmitter was present at any time, so every tier 2–3 alert
 | Boot 68 | about 15 h | sitting at home | 1 |
 | Boot 70 | about 2.7 h | carried on a laptop: walking, biking across campus, CSB 215, then sitting | 8, each 3–7 s |
 | Boot 78 | about 6 h | sitting at home | 0 |
+| Demo firmware (boot 1 after erase) | about 13 h | sitting on a desk next to the laptop | 7, each 3.3–4 s, all tier 3 |
 
 Boot 70 timeline. The device was moved from the wall outlet to a laptop at about 9:15 am, so log times are converted from that start.
 
@@ -68,6 +69,10 @@ Boot 70 timeline. The device was moved from the wall outlet to a laptop at about
 | 11:54 | tier 3 alert, 4 s, then tier 1 until 11:55 | sitting in CSB 215 |
 
 Every false alarm while carried was short (3–46 s) and happened while the device was moving or being handled. The two quiet runs at home produced one alert in 21 hours between them.
+
+**The demo-firmware run (December 8–9).** Seven tier 3 alerts, at 1.65 h, 2.11 h, 2.34 h, 2.38 h, 2.59 h, 3.44 h and 3.58 h after boot (log times 5,941 s, 7,599 s, 8,408 s, 8,573 s, 9,340 s, 12,389 s and 12,881 s). Each went straight from tier 0 to tier 3 and back to 0 in 3.3–4 s, with no tier 1 or 2 in between. The window records that the firmware keeps for 10 s after an alert show the same shape every time. Both sectors start strong and nearly continuous (front about 900 counts, back about 1,150–1,200, duty gap about 10–20%). Within about 1 s both drop to their usual ambient level (front about 810, back about 900, gap about 80%). The back sector falls further than the front (about 7.5 dB against about 3 dB), which fits a real source nearer the back antenna rather than an electrical glitch that would move both equally. The log keeps no windows from before an alert, so the rise itself is not recorded.
+
+The cause was not confirmed. The device sat next to the laptop. For the first two alerts the user was away from it (bathroom, living room), so it was not the user's phone at the desk. On the evening of December 8 the laptop was put in airplane mode (the exact time was not recorded). There were no more alerts for the remaining 10 hours of the run, up to the last heartbeat at 13 h. This is consistent with background Wi-Fi traffic from the laptop (for example, scans or sync) being the source, but it is one run on one night and not a controlled test. No firmware change was made.
 
 ## 5. Fault injection
 
@@ -128,7 +133,8 @@ TODO: a deliberate hang test, if time allows.
 | Boot 68 | Dec 7, 4:45 pm | 15–16 h | 15 | 0 / 0 | 6.2 ms | unplugged on Dec 8 to dump the log |
 | Boot 70 | Dec 8, 9:15 am | about 2.7–3 h | 2 | 90 / 0 | 912 ms (log dump) | unplugged |
 | Boot 78 | Dec 8 | 6–7 h | 6 | 0 / 0 | 9.9 ms | unplugged to dump the log (5:48 pm) |
-| Current run | Dec 8, about 6 pm | in progress | | | | |
+| Boot 82 (silent) | Dec 8, 5:51 pm | about 1.6 h | 1 | 203 / 0 | 2.04 s (log dump) | dumped at about 7:25 pm, then reflashed with the demo firmware |
+| Demo firmware (boot 1 after erase) | Dec 8, about 7:30 pm | about 13.4 h to the morning dump (13 heartbeats) | 13 | 11 / 0 | 79.9 ms | still running at the demo; dumped at 8:51 am on Dec 9 |
 
 None of the runs on December 7–8 reached 48 hours. Each one ended when the device was moved from the wall outlet to a computer to dump the log; there is no battery, so the move cuts power (DESIGN.md §9.3, §9.9). The power cuts did no damage: the log has 0 `# DAMAGED` entries across about 80 boots.
 
@@ -142,7 +148,9 @@ None of the runs on December 7–8 reached 48 hours. Each one ended when the dev
 
   These were deliberate unplug tests: the IMU and the RF connectors were pulled by hand and plugged back in.
 
-**Current run:** started on December 8 at about 6 pm, after the last dump. If it runs uninterrupted, it reaches 48 hours at about 6 pm on December 10. TODO: the 10-minute sensor unplug during this run, the end time, and the end state.
+**Boot 82:** the dump taken at 5:51 pm, right after this boot, stalled the loop for 2.04 s and lost 203 blocks. That is longer than the 2 s watchdog timeout; the device kept running only because the dump routine feeds the watchdog after every entry it prints. Dump time grows with the log (0.9 s in boot 70, 2.04 s here), which is one reason the log was erased before the final run.
+
+**Final run:** on the evening of December 8 the device was reflashed with the normal firmware (the same source with the silent option off), the log was erased, and it ran on laptop power until the demo on the morning of December 9. The morning dump (`soak/soak_dump_2026-12-09a.txt`) shows boot 1 after the erase, 13 hourly heartbeats up to t = 46,809 s (about 13 h), and no RF or IMU fault events apart from a few `rf-front` flickers in the first 5 minutes, when a loose front-board wire was being fixed (the last one at t = 264 s). The 7 tier 3 alerts are covered in section 4. 11 blocks were lost and the worst loop was 79.9 ms. Both appeared between the 2-hour and 3-hour heartbeats and did not grow afterwards. That is the hour when two log dumps were taken over USB, which most likely caused them, though this was not checked. The longest continuous run is boot 68 at 15–16 hours; across all runs the device logged about 40 hours, short of the 48-hour target.
 
 ## 8. Limitations
 
