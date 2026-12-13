@@ -1,8 +1,16 @@
 # FPV Drone Detector
 
-CS370 term project: a passive 5.8 GHz early-warning detector for FPV attack drones. It senses the drone's video downlink with two RF sectors (front and back) and an IMU on the wearer, then sounds a beeper and a vibration motor. It only listens. It cannot jam or transmit.
+A passive, receive-only early-warning prototype for 5.8 GHz FPV video links. Built around a Raspberry Pi Pico W, two front/back RF sensing sectors, and an IMU, it analyzes signal changes alongside wearer motion and provides tiered audio and haptic alerts. It does not transmit or jam.
 
-The 800 m / 20 s design target has **not** been measured (no real drone video transmitter was available). See `documentation/EVALUATION.md` for what was measured and what was not.
+Developed by Robert O'Neil and Alex.
+
+## Prototype measurements
+
+- 499.7 ksps sustained ADC sampling using DMA
+- 50.7 kB firmware and 40.2 kB static RAM
+- 9.9 ms worst loop time against a 10 ms budget in one six-hour run, with zero blocks lost
+
+These are prototype measurements, not validated drone-detection performance. No real drone video transmitter was available, so the 800 m / 20 s design target, detection range, and detection rate remain unverified. Ordinary 5.8 GHz sources also caused false alerts. See [the evaluation report](documentation/EVALUATION.md) for methods, results, and limitations.
 
 ## Where to look
 
